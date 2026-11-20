@@ -1,0 +1,17 @@
+# Dependencies
+node_modules/
+
+# Rails
+/apps/api/log/*
+/apps/api/tmp/*
+/apps/api/storage/*
+/apps/api/config/master.key
+/apps/api/.env*
+
+# Frontend
+/apps/web/dist/
+/apps/web/.env*
+
+# Editors and OS
+.vscode/
+.DS_Store

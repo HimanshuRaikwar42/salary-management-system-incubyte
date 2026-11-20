@@ -1,0 +1,10 @@
+{
+  "name": "payroll-platform",
+  "private": true,
+  "scripts": {
+    "web:dev": "npm --prefix apps/web run dev",
+    "web:build": "npm --prefix apps/web run build",
+    "api:test": "cd apps/api && bin/rails test",
+    "api:server": "cd apps/api && bin/rails server"
+  }
+}
