@@ -1,23 +1,174 @@
 # Payroll Platform
 
-A separate React.js and Ruby on Rails payroll application based on the technical and functional blueprint.
+A separate React.js and Ruby on Rails payroll application for managing employee compensation and monthly payroll runs.
 
-## Structure
+## Repository structure
 
-- `apps/api`: Ruby on Rails API
-- `apps/web`: React + TypeScript frontend
+```text
+payroll-platform/
+├── apps/
+│   ├── api/   # Ruby on Rails JSON API
+│   └── web/   # React + TypeScript frontend
+├── package.json
+└── README.md
+```
 
-## Development
+## Prerequisites
+
+- Ruby 3.4.1
+- Bundler
+- Node.js 22 or later
+- npm
+- PostgreSQL 12 or later for production
+- SQLite is used for local development and test databases
+
+No PostgreSQL setup is required for local development because SQLite is configured automatically.
+
+## First-time setup
+
+From the repository root:
 
 ```bash
-# API
 cd apps/api
-bin/rails db:create db:migrate
-bin/rails server
+bundle install
+bin/rails db:prepare
 
-# Frontend
+cd ../web
+npm install
+```
+
+The API database is initialized with SQLite in `apps/api/db/development.sqlite3`.
+
+## Load seed data
+
+### Small development dataset
+
+A 100-employee dataset is available for local UI and API development:
+
+```bash
+cd apps/api
+bin/rails runner 'load Rails.root.join("db/seed_small.rb")'
+```
+
+### 10,000-employee dataset
+
+To load the assessment-scale employee dataset:
+
+```bash
+cd apps/api
+bin/rails db:seed
+```
+
+This creates 10,000 employees, salary profiles, and active salary structures. Reseeding does not clear existing employee data; use a clean database before a full seed if needed:
+
+```bash
+bin/rails db:drop db:prepare db:seed
+```
+
+## Run the application
+
+Open two terminals.
+
+### Terminal 1: Rails API
+
+```bash
+cd apps/api
+bin/rails server
+```
+
+The API runs at `http://localhost:3000`.
+
+### Terminal 2: React frontend
+
+```bash
 cd apps/web
 npm run dev
 ```
 
-The application is developed in incremental commits and is independent of the existing salary application.
+The frontend runs at `http://localhost:5173`.
+
+The frontend communicates with the API through `http://localhost:3000/api/v1` by default. To use another API origin:
+
+```bash
+cd apps/web
+VITE_API_URL=http://localhost:3000/api/v1 npm run dev
+```
+
+For a Rails API origin other than `http://localhost:5173`, set:
+
+```bash
+FRONTEND_ORIGIN=https://your-frontend.example
+```
+
+## API endpoints
+
+- `GET /up` — Rails health check
+- `GET /api/v1/health` — application health check
+- `GET /api/v1/organizations`
+- `GET /api/v1/organizations/:id`
+- `GET /api/v1/employees?organization_id=:id`
+- `GET /api/v1/employees/:id`
+- `GET /api/v1/payroll_runs?organization_id=:id`
+- `POST /api/v1/payroll_runs`
+- `GET /api/v1/payroll_runs/:id`
+- `POST /api/v1/payroll_runs/:id/submit`
+- `POST /api/v1/payroll_runs/:id/approve`
+- `POST /api/v1/payroll_runs/:id/lock`
+
+Example payroll preparation request:
+
+```bash
+curl -X POST http://localhost:3000/api/v1/payroll_runs \
+  -H 'Content-Type: application/json' \
+  -d '{"organization_id":1,"period":"2026-11","run_type":"regular"}'
+```
+
+## Run tests and builds
+
+### Rails tests
+
+```bash
+cd apps/api
+RAILS_ENV=test bin/rails db:schema:load
+bin/rails test
+```
+
+### React checks
+
+```bash
+cd apps/web
+npm run lint
+npm run build
+```
+
+## Production configuration
+
+Production uses PostgreSQL through `DATABASE_URL`:
+
+```text
+DATABASE_URL=postgresql://USER:PASSWORD@HOST:5432/DATABASE
+FRONTEND_ORIGIN=https://your-frontend.example
+RAILS_MASTER_KEY=your-rails-master-key
+```
+
+Then prepare the production database and start the API:
+
+```bash
+cd apps/api
+RAILS_ENV=production bin/rails db:prepare
+RAILS_ENV=production bin/rails server
+```
+
+Build the React frontend:
+
+```bash
+cd apps/web
+npm run build
+```
+
+## Troubleshooting
+
+- If the frontend cannot call the API, confirm Rails is running on port 3000 and that `FRONTEND_ORIGIN` allows `http://localhost:5173`.
+- If Rails reports a missing database file or schema, run `bin/rails db:prepare` from `apps/api`.
+- If seed data has duplicate names or employees, reset development data with `bin/rails db:drop db:prepare` before reseeding.
+- This local setup uses SQLite; PostgreSQL-specific features should be tested before production deployment.

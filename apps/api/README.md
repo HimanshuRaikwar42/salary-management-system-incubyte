@@ -1,24 +1,88 @@
-# README
+# Payroll Platform API
 
-This README would normally document whatever steps are necessary to get the
-application up and running.
+Ruby on Rails JSON API for the payroll application.
 
-Things you may want to cover:
+## Requirements
 
-* Ruby version
+- Ruby 3.4.1
+- Bundler
+- SQLite for development/test
+- PostgreSQL for production
 
-* System dependencies
+## Setup
 
-* Configuration
+```bash
+bundle install
+bin/rails db:prepare
+```
 
-* Database creation
+Development and test use SQLite. Production uses PostgreSQL through `DATABASE_URL`.
 
-* Database initialization
+## Seed data
 
-* How to run the test suite
+Load a small local dataset:
 
-* Services (job queues, cache servers, search engines, etc.)
+```bash
+bin/rails runner 'load Rails.root.join("db/seed_small.rb")'
+```
 
-* Deployment instructions
+Load the 10,000-employee dataset:
 
-* ...
+```bash
+bin/rails db:seed
+```
+
+Reset and reseed development data:
+
+```bash
+bin/rails db:drop db:prepare db:seed
+```
+
+## Run
+
+```bash
+bin/rails server
+```
+
+The API listens on `http://localhost:3000` by default.
+
+Health checks:
+
+```bash
+curl http://localhost:3000/up
+curl http://localhost:3000/api/v1/health
+```
+
+## Test
+
+```bash
+RAILS_ENV=test bin/rails db:schema:load
+bin/rails test
+```
+
+## Development configuration
+
+The React frontend origin is allowed through CORS:
+
+```bash
+FRONTEND_ORIGIN=http://localhost:5173 bin/rails server
+```
+
+If `FRONTEND_ORIGIN` is omitted, the API allows `http://localhost:5173` by default.
+
+## Production
+
+Set:
+
+```text
+DATABASE_URL=postgresql://USER:PASSWORD@HOST:5432/DATABASE
+FRONTEND_ORIGIN=https://your-frontend.example
+RAILS_MASTER_KEY=your-rails-master-key
+```
+
+Prepare and run:
+
+```bash
+RAILS_ENV=production bin/rails db:prepare
+RAILS_ENV=production bin/rails server
+```
