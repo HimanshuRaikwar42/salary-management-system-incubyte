@@ -1,7 +1,7 @@
 class CreateSalaryProfiles < ActiveRecord::Migration[8.1]
   def change
     create_table :salary_profiles do |t|
-      t.references :employee, null: false, foreign_key: true
+      t.references :employee, null: false, foreign_key: true, index: { unique: true }
       t.integer :status, null: false, default: 0
       t.boolean :pf_applicable
       t.string :pf_number
@@ -15,7 +15,6 @@ class CreateSalaryProfiles < ActiveRecord::Migration[8.1]
       t.datetime :verified_at
       t.references :verified_by, null: true, foreign_key: { to_table: :employees }
 
-      t.index :employee_id, unique: true
 
       t.timestamps
     end

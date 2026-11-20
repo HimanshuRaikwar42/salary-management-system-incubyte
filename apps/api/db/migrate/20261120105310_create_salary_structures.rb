@@ -10,10 +10,10 @@ class CreateSalaryStructures < ActiveRecord::Migration[8.1]
       t.date :next_appraisal_date
       t.integer :notice_period
       t.boolean :service_agreement
-      t.bigint :ctc_minor
+      t.integer :ctc_minor, limit: 8
       t.string :currency
-      t.bigint :basic_minor
-      t.bigint :hra_minor
+      t.integer :basic_minor, limit: 8
+      t.integer :hra_minor, limit: 8
       t.text :appraisal_note
       t.datetime :approved_at
       t.references :approved_by, null: true, foreign_key: { to_table: :employees }
