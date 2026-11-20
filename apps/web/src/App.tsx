@@ -5,18 +5,35 @@ const API = import.meta.env.VITE_API_URL || 'http://localhost:3000/api/v1'
 
 type Organization = { id: number; name: string; country_code: string; default_currency: string }
 type Employee = { id: number; employee_number: string; name: string; email: string; employment_status: string }
+type EmployeeMeta = { page: number; per_page: number; total: number; total_pages: number }
+type EmployeeResponse = { data: Employee[]; meta: EmployeeMeta }
 
 function App() {
   const [organizations, setOrganizations] = useState<Organization[]>([])
   const [employees, setEmployees] = useState<Employee[]>([])
+  const [employeeMeta, setEmployeeMeta] = useState<EmployeeMeta>({ page: 1, per_page: 25, total: 0, total_pages: 0 })
   const [selected, setSelected] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [employeeLoading, setEmployeeLoading] = useState(false)
+  const [page, setPage] = useState(1)
+  const [perPage, setPerPage] = useState(25)
+  const [searchInput, setSearchInput] = useState('')
+  const [search, setSearch] = useState('')
   const [preparedRun, setPreparedRun] = useState<{ id: number; status: string; headcount: number } | null>(null)
   const [token, setToken] = useState<string | null>(() => localStorage.getItem('payroll_token'))
   const [sessionUser, setSessionUser] = useState<{ email: string; role: string } | null>(null)
   const [email, setEmail] = useState('hr@example.com')
   const [password, setPassword] = useState('Password123!')
   const [loggingIn, setLoggingIn] = useState(false)
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setSearch(searchInput.trim())
+      setPage(1)
+    }, 250)
+
+    return () => window.clearTimeout(timer)
+  }, [searchInput])
 
   async function login() {
     setLoggingIn(true)
@@ -90,12 +107,42 @@ function App() {
   }
 
   useEffect(() => {
-    if (!selected) return
-    fetch(`${API}/employees?organization_id=${selected}&per_page=25`, { headers: { Authorization: `Bearer ${token}` } })
-      .then((response) => response.json())
-      .then((data) => setEmployees(data.data))
-      .catch(() => setError('Could not load employees'))
-  }, [selected, token])
+    if (!selected || !token) return
+
+    const controller = new AbortController()
+    const loadEmployees = async () => {
+      setEmployeeLoading(true)
+      setEmployees([])
+      setError(null)
+
+      const query = new URLSearchParams({
+        organization_id: String(selected),
+        page: String(page),
+        per_page: String(perPage),
+      })
+      if (search) query.set('search', search)
+
+      try {
+        const response = await fetch(`${API}/employees?${query}`, {
+          headers: { Authorization: `Bearer ${token}` },
+          signal: controller.signal,
+        })
+        const body = await response.json()
+        if (!response.ok) throw new Error(body.error?.message || 'Could not load employees')
+        const result = body as EmployeeResponse
+        setEmployees(result.data)
+        setEmployeeMeta(result.meta)
+      } catch (caught) {
+        if (controller.signal.aborted) return
+        setError(caught instanceof Error ? caught.message : 'Could not load employees')
+      } finally {
+        if (!controller.signal.aborted) setEmployeeLoading(false)
+      }
+    }
+
+    void loadEmployees()
+    return () => controller.abort()
+  }, [selected, token, page, perPage, search])
 
   if (!token) {
     return (
@@ -137,7 +184,7 @@ function App() {
             {sessionUser && <span className="account-role">{sessionUser.role.replace('_', ' ')}</span>}
             <button className="logout-button" type="button" onClick={() => void logout()}>Sign out</button>
           </div>
-          <select value={selected ?? ''} onChange={(event) => setSelected(Number(event.target.value))} aria-label="Organization">
+          <select value={selected ?? ''} onChange={(event) => { setSelected(Number(event.target.value)); setPage(1) }} aria-label="Organization">
             {organizations.map((organization) => <option key={organization.id} value={organization.id}>{organization.name}</option>)}
           </select>
         </header>
@@ -145,22 +192,51 @@ function App() {
         {error && <div className="error" role="alert">{error}</div>}
 
         <div className="cards">
-          <article><span>Employees</span><strong>{employees.length}</strong><small>Current page</small></article>
+          <article><span>Employees</span><strong>{employeeMeta.total.toLocaleString()}</strong><small>In this organization</small></article>
           <article><span>Payroll runs</span><strong>{preparedRun ? '1' : '—'}</strong><small>{preparedRun ? `${preparedRun.status} · ${preparedRun.headcount} employees` : 'Ready to prepare'}</small></article>
           <article><span>Exceptions</span><strong>—</strong><small>Needs review</small></article>
         </div>
 
         <article className="table-card">
-          <div className="table-heading"><div><p className="eyebrow">Directory</p><h2>Employees</h2></div>{sessionUser && <button className="primary" onClick={preparePayroll}>Prepare payroll</button>}</div>
+          <div className="table-heading">
+            <div><p className="eyebrow">Directory</p><h2>Employees</h2></div>
+            <div className="directory-actions">
+              <label className="search-label">
+                <span className="sr-only">Search employees</span>
+                <input value={searchInput} onChange={(event) => setSearchInput(event.target.value)} placeholder="Search employees" type="search" />
+              </label>
+              {sessionUser && <button className="primary" onClick={preparePayroll}>Prepare payroll</button>}
+            </div>
+          </div>
           <div className="table-wrap">
             <table>
               <thead><tr><th>Employee</th><th>Number</th><th>Status</th><th>Email</th></tr></thead>
               <tbody>
+                {employeeLoading && <tr><td colSpan={4} className="table-message">Loading employees…</td></tr>}
+                {!employeeLoading && employees.length === 0 && <tr><td colSpan={4} className="table-message">No employees found.</td></tr>}
                 {employees.map((employee) => (
                   <tr key={employee.id}><td>{employee.name}</td><td>{employee.employee_number}</td><td><span className="status">{employee.employment_status}</span></td><td>{employee.email}</td></tr>
                 ))}
               </tbody>
             </table>
+          </div>
+          <div className="pagination">
+            <div className="pagination-summary">
+              Showing {employeeMeta.total === 0 ? 0 : (employeeMeta.page - 1) * employeeMeta.per_page + 1}–{Math.min(employeeMeta.page * employeeMeta.per_page, employeeMeta.total)} of {employeeMeta.total.toLocaleString()}
+            </div>
+            <div className="pagination-controls">
+              <label className="page-size">
+                Rows
+                <select value={perPage} onChange={(event) => { setPerPage(Number(event.target.value)); setPage(1) }}>
+                  {[10, 25, 50, 100].map((size) => <option key={size} value={size}>{size}</option>)}
+                </select>
+              </label>
+              <button type="button" className="page-button" onClick={() => setPage(1)} disabled={page <= 1 || employeeLoading} aria-label="First page">«</button>
+              <button type="button" className="page-button" onClick={() => setPage((current) => Math.max(1, current - 1))} disabled={page <= 1 || employeeLoading}>Previous</button>
+              <span className="page-count">Page {employeeMeta.total_pages === 0 ? 0 : page} of {employeeMeta.total_pages}</span>
+              <button type="button" className="page-button" onClick={() => setPage((current) => Math.min(employeeMeta.total_pages, current + 1))} disabled={page >= employeeMeta.total_pages || employeeLoading}>Next</button>
+              <button type="button" className="page-button" onClick={() => setPage(employeeMeta.total_pages)} disabled={page >= employeeMeta.total_pages || employeeLoading} aria-label="Last page">»</button>
+            </div>
           </div>
         </article>
       </section>
