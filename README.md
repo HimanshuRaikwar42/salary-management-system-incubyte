@@ -206,9 +206,33 @@ cd apps/web
 npm run build
 ```
 
+## Current implementation status
+
+Implemented and testable:
+
+- Devise JWT login/logout and role-based access
+- Super Admin, Admin, and HR roles
+- Organization-scoped employee directory
+- 10,000-employee seeding
+- Effective-dated salary structures
+- Payroll run creation and exact-minor-unit totals
+- Basic React login and payroll overview
+
+Planned but not yet complete:
+
+- Payroll submit/approve/lock UI controls
+- Salary structure management UI
+- Payslip PDF generation
+- Payment batches and bank export
+- Statutory policy configuration UI
+- Audit event UI
+- External attendance/leave integration
+
+Use `http://localhost:5173` or `http://127.0.0.1:5173` for local frontend testing.
+
 ## Troubleshooting
 
-- If the frontend cannot call the API, confirm Rails is running on port 3000 and that `FRONTEND_ORIGIN` allows `http://localhost:5173`.
+- If the frontend cannot call the API, confirm Rails is running on port 3000. Local CORS allows both `http://localhost:5173` and `http://127.0.0.1:5173`.
 - If Rails reports a missing database file or schema, run `bin/rails db:prepare` from `apps/api`.
 - If seed data has duplicate names or employees, reset development data with `bin/rails db:drop db:prepare` before reseeding.
 - This local setup uses SQLite; PostgreSQL-specific features should be tested before production deployment.
