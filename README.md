@@ -100,6 +100,46 @@ For a Rails API origin other than `http://localhost:5173`, set:
 FRONTEND_ORIGIN=https://your-frontend.example
 ```
 
+## Authentication
+
+The API uses Devise with JWT bearer tokens.
+
+Development demo accounts, using password `Password123!`:
+
+- `superadmin@example.com` — Super Admin
+- `admin@example.com` — Admin
+- `hr@example.com` — HR
+
+Log in:
+
+```bash
+curl -X POST http://localhost:3000/api/v1/login \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"hr@example.com","password":"Password123!"}'
+```
+
+Use the returned `token` with protected requests:
+
+```bash
+curl http://localhost:3000/api/v1/me \
+  -H 'Authorization: Bearer YOUR_TOKEN'
+```
+
+Log out:
+
+```bash
+curl -X DELETE http://localhost:3000/api/v1/logout \
+  -H 'Authorization: Bearer YOUR_TOKEN'
+```
+
+### Role permissions
+
+- **Super Admin:** access all organizations and all payroll operations.
+- **Admin:** manage and approve payroll within their organization.
+- **HR:** prepare and submit payroll and maintain HR records within their organization.
+
+Set `DEVISE_JWT_SECRET_KEY` in production to a strong secret that is separate from the Rails secret key.
+
 ## API endpoints
 
 - `GET /up` — Rails health check

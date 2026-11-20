@@ -151,7 +151,7 @@ function App() {
         </div>
 
         <article className="table-card">
-          <div className="table-heading"><div><p className="eyebrow">Directory</p><h2>Employees</h2></div>{sessionUser && !sessionUser.role.startsWith('hr') && <button className="primary" onClick={preparePayroll}>Prepare payroll</button>}</div>
+          <div className="table-heading"><div><p className="eyebrow">Directory</p><h2>Employees</h2></div>{sessionUser && <button className="primary" onClick={preparePayroll}>Prepare payroll</button>}</div>
           <div className="table-wrap">
             <table>
               <thead><tr><th>Employee</th><th>Number</th><th>Status</th><th>Email</th></tr></thead>
