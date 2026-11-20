@@ -29,3 +29,26 @@ end
     structure.hra_minor = 15_000_00
   end
 end
+
+User.find_or_create_by!(email: "superadmin@example.com") do |user|
+  user.password = "Password123!"
+  user.password_confirmation = "Password123!"
+  user.role = :super_admin
+  user.active = true
+end
+
+User.find_or_create_by!(email: "admin@example.com") do |user|
+  user.organization = organization
+  user.password = "Password123!"
+  user.password_confirmation = "Password123!"
+  user.role = :admin
+  user.active = true
+end
+
+User.find_or_create_by!(email: "hr@example.com") do |user|
+  user.organization = organization
+  user.password = "Password123!"
+  user.password_confirmation = "Password123!"
+  user.role = :hr
+  user.active = true
+end

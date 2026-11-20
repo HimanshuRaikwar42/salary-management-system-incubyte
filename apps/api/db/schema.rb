@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_20_110001) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_20_111000) do
   create_table "employees", force: :cascade do |t|
     t.integer "organization_id", null: false
     t.string "employee_number"
@@ -27,6 +27,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_20_110001) do
     t.index ["manager_id"], name: "index_employees_on_manager_id"
     t.index ["organization_id", "employee_number"], name: "index_employees_on_organization_id_and_employee_number", unique: true
     t.index ["organization_id"], name: "index_employees_on_organization_id"
+  end
+
+  create_table "jwt_denylists", force: :cascade do |t|
+    t.string "jti", null: false
+    t.datetime "exp", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["jti"], name: "index_jwt_denylists_on_jti", unique: true
   end
 
   create_table "organizations", force: :cascade do |t|
@@ -130,6 +138,25 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_20_110001) do
     t.index ["organization_id"], name: "index_salary_structures_on_organization_id"
   end
 
+  create_table "users", force: :cascade do |t|
+    t.integer "organization_id"
+    t.integer "employee_id"
+    t.string "email", default: "", null: false
+    t.string "encrypted_password", default: "", null: false
+    t.integer "role", default: 0, null: false
+    t.boolean "active", default: true, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.string "reset_password_token"
+    t.datetime "reset_password_sent_at"
+    t.datetime "remember_created_at"
+    t.string "jti", null: false
+    t.index ["email"], name: "index_users_on_email", unique: true
+    t.index ["employee_id"], name: "index_users_on_employee_id"
+    t.index ["organization_id"], name: "index_users_on_organization_id"
+    t.index ["reset_password_token"], name: "index_users_on_reset_password_token", unique: true
+  end
+
   add_foreign_key "employees", "employees", column: "manager_id"
   add_foreign_key "employees", "organizations"
   add_foreign_key "payroll_items", "employees"
@@ -143,4 +170,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_20_110001) do
   add_foreign_key "salary_structures", "employees"
   add_foreign_key "salary_structures", "employees", column: "approved_by_id"
   add_foreign_key "salary_structures", "organizations"
+  add_foreign_key "users", "employees"
+  add_foreign_key "users", "organizations"
 end
