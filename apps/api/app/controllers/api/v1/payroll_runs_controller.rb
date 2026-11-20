@@ -18,6 +18,26 @@ module Api
         PayrollPreparationService.call(run)
         run.recalculate_totals!
         render json: payroll_run_json(run), status: :created
+      rescue ActiveRecord::RecordNotUnique
+        render json: { error: { code: "run_already_exists", message: "A run already exists for this organization, period, and type" } }, status: :conflict
+      end
+
+      def submit
+        run = PayrollRun.find(params[:id])
+        run.update!(status: :submitted)
+        render json: payroll_run_json(run)
+      end
+
+      def approve
+        run = PayrollRun.find(params[:id])
+        run.update!(status: :approved)
+        render json: payroll_run_json(run)
+      end
+
+      def lock
+        run = PayrollRun.find(params[:id])
+        run.lock!(approver: params[:approved_by_id].present? ? Employee.find(params[:approved_by_id]) : nil)
+        render json: payroll_run_json(run)
       end
 
       private

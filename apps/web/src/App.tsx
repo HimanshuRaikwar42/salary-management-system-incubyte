@@ -11,6 +11,7 @@ function App() {
   const [employees, setEmployees] = useState<Employee[]>([])
   const [selected, setSelected] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [preparedRun, setPreparedRun] = useState<{ id: number; status: string; headcount: number } | null>(null)
 
   useEffect(() => {
     fetch(`${API}/organizations`)
@@ -21,6 +22,25 @@ function App() {
       })
       .catch(() => setError('Could not reach the API'))
   }, [])
+
+  async function preparePayroll() {
+    if (!selected) return
+
+    const period = new Date().toISOString().slice(0, 7)
+    try {
+      const response = await fetch(`${API}/payroll_runs`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ organization_id: selected, period, run_type: 'regular' }),
+      })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.error?.message || 'Could not prepare payroll')
+      setPreparedRun({ id: data.id, status: data.status, headcount: data.headcount })
+      setError(null)
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Could not prepare payroll')
+    }
+  }
 
   useEffect(() => {
     if (!selected) return
@@ -58,12 +78,12 @@ function App() {
 
         <div className="cards">
           <article><span>Employees</span><strong>{employees.length}</strong><small>Current page</small></article>
-          <article><span>Payroll runs</span><strong>—</strong><small>Ready to prepare</small></article>
+          <article><span>Payroll runs</span><strong>{preparedRun ? '1' : '—'}</strong><small>{preparedRun ? `${preparedRun.status} · ${preparedRun.headcount} employees` : 'Ready to prepare'}</small></article>
           <article><span>Exceptions</span><strong>—</strong><small>Needs review</small></article>
         </div>
 
         <article className="table-card">
-          <div className="table-heading"><div><p className="eyebrow">Directory</p><h2>Employees</h2></div><button className="primary">Prepare payroll</button></div>
+          <div className="table-heading"><div><p className="eyebrow">Directory</p><h2>Employees</h2></div><button className="primary" onClick={preparePayroll}>Prepare payroll</button></div>
           <div className="table-wrap">
             <table>
               <thead><tr><th>Employee</th><th>Number</th><th>Status</th><th>Email</th></tr></thead>

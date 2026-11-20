@@ -8,6 +8,7 @@ class PayrollRun < ApplicationRecord
   enum :status, { draft: 0, exceptions: 1, submitted: 2, approved: 3, locked: 4, paid: 5, voided: 6 }
 
   validates :period, presence: true, format: { with: /\A\d{4}-\d{2}\z/ }
+  validates :run_type, uniqueness: { scope: [:organization_id, :period] }
 
   def recalculate_totals!
     update!(
@@ -23,6 +24,6 @@ class PayrollRun < ApplicationRecord
     raise "Payroll has item exceptions" unless payroll_items.where(status: :exception).none?
     raise "Payroll must be approved before locking" unless approved?
 
-    update!(locked_at: Time.current, approved_by: approver)
+    update!(locked_at: Time.current, approved_by: approver, status: :locked)
   end
 end
