@@ -1,9 +1,49 @@
-# This file should ensure the existence of records required to run the application in every environment (production,
-# development, test). The code here should be idempotent so that it can be executed at any point in every environment.
-# The data can then be loaded with the bin/rails db:seed command (or created alongside the database with db:setup).
-#
-# Example:
-#
-#   ["Action", "Comedy", "Drama", "Horror"].each do |genre_name|
-#     MovieGenre.find_or_create_by!(name: genre_name)
-#   end
+Organization.delete_all
+
+organization = Organization.create!(
+  name: "ACME Global",
+  legal_name: "ACME Corporation",
+  country_code: "US",
+  default_currency: "USD",
+  timezone: "UTC",
+  status: :active
+)
+
+10_000.times do |index|
+  number = format("EMP-%05d", index + 1)
+  employee = Employee.create!(
+    organization: organization,
+    employee_number: number,
+    first_name: "Employee",
+    last_name: format("%05d", index + 1),
+    email: "#{number.downcase}@example.com",
+    employment_status: :active,
+    joining_date: Date.new(2024, 1, 1) + (index % 730),
+    confirmation_date: Date.new(2024, 4, 1) + (index % 730)
+  )
+
+  SalaryProfile.create!(
+    employee: employee,
+    status: :verified,
+    pf_applicable: index.even?,
+    esic_applicable: false,
+    salary_account: true
+  ) unless employee.salary_profile
+
+  SalaryStructure.create!(
+    employee: employee,
+    organization: organization,
+    status: :active,
+    effective_from: Date.new(2024, 1, 1),
+    ctc_minor: 60_000_00 + (index % 100) * 100_00,
+    currency: "USD",
+    basic_minor: 30_000_00 + (index % 100) * 50_00,
+    hra_minor: 15_000_00 + (index % 100) * 25_00,
+    notice_period: 30,
+    service_agreement: false,
+    appraisal_date: Date.new(2025, 1, 1),
+    next_appraisal_date: Date.new(2026, 1, 1)
+  )
+end
+
+puts "Seeded #{Organization.count} organization and #{Employee.count} employees"

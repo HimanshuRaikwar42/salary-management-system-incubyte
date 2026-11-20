@@ -1,0 +1,40 @@
+module Api
+  module V1
+    class EmployeesController < ApplicationController
+      def index
+        scope = Employee.includes(:organization).where(organization_id: params[:organization_id])
+        scope = scope.where("first_name LIKE ? OR last_name LIKE ? OR employee_number LIKE ?", "%#{params[:search]}%", "%#{params[:search]}%", "%#{params[:search]}%") if params[:search].present?
+
+        page = [params.fetch(:page, 1).to_i, 1].max
+        per_page = [[params.fetch(:per_page, 25).to_i, 1].max, 100].min
+
+        employees = scope.order(:employee_number).offset((page - 1) * per_page).limit(per_page)
+        render json: {
+          data: employees.map { |employee| employee_json(employee) },
+          meta: { page: page, per_page: per_page, total: scope.count }
+        }
+      end
+
+      def show
+        employee = Employee.includes(:salary_profile, :salary_structures).find(params[:id])
+        render json: employee_json(employee).merge(
+          salary_profile: employee.salary_profile&.attributes&.slice("status", "pf_applicable", "esic_applicable", "salary_account")
+        )
+      end
+
+      private
+
+      def employee_json(employee)
+        {
+          id: employee.id,
+          organization_id: employee.organization_id,
+          employee_number: employee.employee_number,
+          name: [employee.first_name, employee.last_name].compact_blank.join(" "),
+          email: employee.email,
+          employment_status: employee.employment_status,
+          joining_date: employee.joining_date
+        }
+      end
+    end
+  end
+end
