@@ -88,7 +88,7 @@ curl -X POST http://localhost:3000/api/v1/login \
 
 Send the returned token as `Authorization: Bearer TOKEN` to protected endpoints. Set `DEVISE_JWT_SECRET_KEY` in production.
 
-Payroll preparation and attendance imports are HR-or-higher operations. Salary structures are created and edited by HR-or-higher but require an administrator to approve. Payroll approval/locking, statutory policy configuration, payment batches, bank export, and settlement recording require an administrator. A payroll submitter cannot approve the same run.
+Payroll preparation and attendance imports are HR-or-higher operations. Salary structures are created and edited by HR-or-higher but require an administrator to approve. Payroll approval/locking, statutory policy configuration, payment batches, bank export, settlement recording, and audit-event access require an administrator. A payroll submitter cannot approve the same run.
 
 Only draft salary structures and statutory policies are editable. A payroll run with exceptions must be recalculated after fixing source data before it can be submitted. Locking a run generates immutable payslip snapshots. One payment batch is allowed per locked run; settlement recording requires at least one payable item and no missing bank details.
 

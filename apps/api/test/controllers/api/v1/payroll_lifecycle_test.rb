@@ -65,6 +65,14 @@ class Api::V1::PayrollLifecycleTest < ActionDispatch::IntegrationTest
     assert_response :forbidden
   end
 
+  test "hr cannot read audit events" do
+    headers = login(@hr)
+
+    get "/api/v1/audit_events", headers: headers
+
+    assert_response :forbidden
+  end
+
   test "payroll submitter cannot approve the same run" do
     headers = login(@admin)
     post "/api/v1/payroll_runs", params: { period: "2026-12" }, headers: headers, as: :json

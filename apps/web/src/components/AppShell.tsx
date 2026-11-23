@@ -27,6 +27,11 @@ export function AppShell({
   const { user, logout } = useAuth()
   const [menuOpen, setMenuOpen] = useState(false)
   const visibleLinks = links.filter((link) => user && link.roles.includes(user.role))
+  const workspaceLabel = user?.role === 'super_admin'
+    ? 'Super Admin workspace'
+    : user?.role === 'admin'
+      ? 'Admin workspace'
+      : 'HR workspace'
 
   return (
     <main className={`app-shell${menuOpen ? ' nav-open' : ''}`}>
@@ -46,7 +51,7 @@ export function AppShell({
             {menuOpen ? 'Close menu' : 'Menu'}
           </button>
           <div>
-            <p className="eyebrow">HR workspace</p>
+            <p className="eyebrow">{workspaceLabel}</p>
             <h1>Compensation operations</h1>
           </div>
           <div className="account-controls">

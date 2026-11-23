@@ -134,9 +134,9 @@ curl -X DELETE http://localhost:3000/api/v1/logout \
 
 ### Role permissions
 
-- **Super Admin:** access all organizations and perform all operations.
-- **Admin:** configure salary/statutory records, approve and lock payroll, generate bank files, and record payment settlement within their organization.
-- **HR:** import attendance, prepare/recalculate payroll, create/edit pending salary structures, and submit payroll for approval within their organization.
+- **Super Admin:** access all organizations and perform all operations, including viewing the audit trail.
+- **Admin:** configure salary/statutory records, approve and lock payroll, generate bank files, record payment settlement, and view the audit trail within their organization.
+- **HR:** import attendance, prepare/recalculate payroll, create/edit pending salary structures, and submit payroll for approval within their organization. HR cannot view the audit trail or perform administrator-only actions.
 
 Set `DEVISE_JWT_SECRET_KEY` in production to a strong secret that is separate from the Rails secret key.
 Bank account numbers are encrypted with Rails Active Record Encryption. Configure stable production-only values for `ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY`, `ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY`, and `ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT` in the deployment secret manager. Back them up securely and do not rotate them without an encryption-key rotation plan; loss of these keys makes encrypted bank data unreadable.
