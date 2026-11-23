@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_23_170000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_23_171000) do
   create_table "attendance_imports", force: :cascade do |t|
     t.integer "organization_id", null: false
     t.string "period", null: false
@@ -230,6 +230,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_23_170000) do
     t.datetime "updated_at", null: false
     t.text "employee_snapshot"
     t.text "organization_snapshot"
+    t.integer "pdf_renderer_version", default: 0, null: false
     t.index ["employee_id"], name: "index_payslips_on_employee_id"
     t.index ["organization_id", "period"], name: "index_payslips_on_organization_id_and_period"
     t.index ["organization_id"], name: "index_payslips_on_organization_id"
