@@ -1,0 +1,64 @@
+import { useState } from 'react'
+import { NavLink, Outlet } from 'react-router-dom'
+import { useAuth } from '../lib/auth'
+import type { Organization } from '../types'
+
+const links = [
+  { to: '/', label: 'Overview', roles: ['hr', 'admin', 'super_admin'] },
+  { to: '/employees', label: 'Employees', roles: ['hr', 'admin', 'super_admin'] },
+  { to: '/salary-structures', label: 'Salary structures', roles: ['hr', 'admin', 'super_admin'] },
+  { to: '/payroll-runs', label: 'Payroll runs', roles: ['hr', 'admin', 'super_admin'] },
+  { to: '/payslips', label: 'Payslips', roles: ['hr', 'admin', 'super_admin'] },
+  { to: '/payments', label: 'Payments', roles: ['hr', 'admin', 'super_admin'] },
+  { to: '/statutory-policies', label: 'Statutory policy', roles: ['hr', 'admin', 'super_admin'] },
+  { to: '/attendance', label: 'Attendance', roles: ['hr', 'admin', 'super_admin'] },
+  { to: '/audit', label: 'Audit trail', roles: ['admin', 'super_admin'] },
+]
+
+export function AppShell({
+  organizations,
+  selected,
+  onSelect,
+}: {
+  organizations: Organization[]
+  selected: number | null
+  onSelect: (id: number) => void
+}) {
+  const { user, logout } = useAuth()
+  const [menuOpen, setMenuOpen] = useState(false)
+  const visibleLinks = links.filter((link) => user && link.roles.includes(user.role))
+
+  return (
+    <main className={`app-shell${menuOpen ? ' nav-open' : ''}`}>
+      <aside aria-label="Application sidebar">
+        <div className="brand"><span>PP</span><strong>Payroll Platform</strong></div>
+        <nav aria-label="Main navigation">
+          {visibleLinks.map((link) => (
+            <NavLink key={link.to} to={link.to} end={link.to === '/'} onClick={() => setMenuOpen(false)} className={({ isActive }) => isActive ? 'nav-active' : undefined}>
+              {link.label}
+            </NavLink>
+          ))}
+        </nav>
+      </aside>
+      <section className="content">
+        <header>
+          <button className="mobile-nav-toggle" type="button" aria-expanded={menuOpen} onClick={() => setMenuOpen((open) => !open)}>
+            {menuOpen ? 'Close menu' : 'Menu'}
+          </button>
+          <div>
+            <p className="eyebrow">HR workspace</p>
+            <h1>Compensation operations</h1>
+          </div>
+          <div className="account-controls">
+            {user && <span className="account-role">{user.role.replaceAll('_', ' ')}</span>}
+            <button className="logout-button" type="button" onClick={() => void logout()}>Sign out</button>
+          </div>
+          <select value={selected ?? ''} onChange={(event) => onSelect(Number(event.target.value))} aria-label="Organization">
+            {organizations.map((organization) => <option key={organization.id} value={organization.id}>{organization.name}</option>)}
+          </select>
+        </header>
+        <Outlet />
+      </section>
+    </main>
+  )
+}

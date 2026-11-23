@@ -1,0 +1,195 @@
+import { useCallback, useEffect, useState } from 'react'
+import type { FormEvent } from 'react'
+import { api } from '../lib/api'
+import { useAuth } from '../lib/auth'
+import { StatusPill } from '../components/StatusPill'
+import type { StatutoryPolicy } from '../types'
+
+const emptyForm = {
+  name: 'FY statutory policy',
+  country_code: 'IN',
+  effective_from: '',
+  effective_to: '',
+  pf_enabled: true,
+  pf_employee_rate: '12',
+  pf_employer_rate: '12',
+  pf_wage_ceiling: '15000',
+  esic_enabled: false,
+  esic_employee_rate: '0.75',
+  esic_employer_rate: '3.25',
+  esic_wage_ceiling: '21000',
+  pt_enabled: true,
+  pt_amount: '200',
+  pt_threshold: '15000',
+  tds_enabled: false,
+  tds_rate: '0',
+  notes: '',
+}
+
+export function StatutoryPoliciesPage({ organizationId }: { organizationId: number | null }) {
+  const { token, user } = useAuth()
+  const [policies, setPolicies] = useState<StatutoryPolicy[]>([])
+  const [form, setForm] = useState(() => ({ ...emptyForm, effective_from: new Date().toISOString().slice(0, 10) }))
+  const [editingId, setEditingId] = useState<number | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const canManage = user?.role === 'admin' || user?.role === 'super_admin'
+
+  const load = useCallback(async () => {
+    if (!token || !organizationId) {
+      setPolicies([])
+      return
+    }
+
+    setPolicies(await api<StatutoryPolicy[]>(`/statutory_policies?organization_id=${organizationId}`, token))
+    setError(null)
+  }, [token, organizationId])
+
+  useEffect(() => {
+    load().catch((caught) => setError(caught instanceof Error ? caught.message : 'Could not load policies'))
+  }, [load])
+
+  async function createPolicy(event: FormEvent) {
+    event.preventDefault()
+    if (!token || !organizationId || busy) return
+    setBusy(true)
+    try {
+      const attributes = {
+        name: form.name.trim(),
+        country_code: form.country_code.trim().toUpperCase(),
+        effective_from: form.effective_from,
+        effective_to: form.effective_to || null,
+        pf_enabled: form.pf_enabled,
+        pf_employee_rate: Number(form.pf_employee_rate),
+        pf_employer_rate: Number(form.pf_employer_rate),
+        pf_wage_ceiling_minor: Math.round(Number(form.pf_wage_ceiling) * 100),
+        esic_enabled: form.esic_enabled,
+        esic_employee_rate: Number(form.esic_employee_rate),
+        esic_employer_rate: Number(form.esic_employer_rate),
+        esic_wage_ceiling_minor: Math.round(Number(form.esic_wage_ceiling) * 100),
+        pt_enabled: form.pt_enabled,
+        pt_amount_minor: Math.round(Number(form.pt_amount) * 100),
+        pt_threshold_minor: Math.round(Number(form.pt_threshold) * 100),
+        tds_enabled: form.tds_enabled,
+        tds_rate: Number(form.tds_rate),
+        notes: form.notes,
+      }
+      if (editingId) {
+        await api(`/statutory_policies/${editingId}`, token, { method: 'PATCH', body: JSON.stringify(attributes) })
+      } else {
+        await api('/statutory_policies', token, {
+          method: 'POST',
+          body: JSON.stringify({ organization_id: organizationId, ...attributes }),
+        })
+      }
+      setEditingId(null)
+      setForm({ ...emptyForm, effective_from: new Date().toISOString().slice(0, 10) })
+      setError(null)
+      await load()
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Could not save policy')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  function editPolicy(policy: StatutoryPolicy) {
+    setEditingId(policy.id)
+    setForm({
+      name: policy.name,
+      country_code: policy.country_code,
+      effective_from: policy.effective_from,
+      effective_to: policy.effective_to || '',
+      pf_enabled: policy.pf_enabled,
+      pf_employee_rate: policy.pf_employee_rate,
+      pf_employer_rate: policy.pf_employer_rate,
+      pf_wage_ceiling: (policy.pf_wage_ceiling_minor / 100).toFixed(2),
+      esic_enabled: policy.esic_enabled,
+      esic_employee_rate: policy.esic_employee_rate,
+      esic_employer_rate: policy.esic_employer_rate,
+      esic_wage_ceiling: (policy.esic_wage_ceiling_minor / 100).toFixed(2),
+      pt_enabled: policy.pt_enabled,
+      pt_amount: (policy.pt_amount_minor / 100).toFixed(2),
+      pt_threshold: (policy.pt_threshold_minor / 100).toFixed(2),
+      tds_enabled: policy.tds_enabled,
+      tds_rate: policy.tds_rate,
+      notes: policy.notes || '',
+    })
+  }
+
+  async function activate(id: number) {
+    if (!token) return
+    setBusy(true)
+    try {
+      await api(`/statutory_policies/${id}/activate`, token, { method: 'POST' })
+      setError(null)
+      await load()
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Could not activate policy')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <>
+      {error && <div className="error" role="alert">{error}</div>}
+      {canManage && (
+        <article className="table-card form-card">
+          <div className="table-heading"><div><p className="eyebrow">Jurisdiction</p><h2>{editingId ? 'Edit draft policy' : 'Configure statutory rates'}</h2></div></div>
+          <form className="stack-form" onSubmit={(event) => void createPolicy(event)}>
+            <div className="form-grid">
+              <label>Name<input required value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} /></label>
+              <label>Country code<input required value={form.country_code} maxLength={2} onChange={(event) => setForm({ ...form, country_code: event.target.value.toUpperCase() })} /></label>
+              <label>Effective from<input required type="date" value={form.effective_from} onChange={(event) => setForm({ ...form, effective_from: event.target.value })} /></label>
+              <label>Effective to<input type="date" value={form.effective_to} onChange={(event) => setForm({ ...form, effective_to: event.target.value })} /></label>
+              <label>PF employee rate (%)<input type="number" min="0" max="100" step="0.0001" value={form.pf_employee_rate} onChange={(event) => setForm({ ...form, pf_employee_rate: event.target.value })} /></label>
+              <label>PF employer rate (%)<input type="number" min="0" max="100" step="0.0001" value={form.pf_employer_rate} onChange={(event) => setForm({ ...form, pf_employer_rate: event.target.value })} /></label>
+              <label>PF wage ceiling<input type="number" min="0" step="0.01" value={form.pf_wage_ceiling} onChange={(event) => setForm({ ...form, pf_wage_ceiling: event.target.value })} /></label>
+              <label>ESIC employee rate (%)<input type="number" min="0" max="100" step="0.0001" value={form.esic_employee_rate} onChange={(event) => setForm({ ...form, esic_employee_rate: event.target.value })} /></label>
+              <label>ESIC employer rate (%)<input type="number" min="0" max="100" step="0.0001" value={form.esic_employer_rate} onChange={(event) => setForm({ ...form, esic_employer_rate: event.target.value })} /></label>
+              <label>ESIC wage ceiling<input type="number" min="0" step="0.01" value={form.esic_wage_ceiling} onChange={(event) => setForm({ ...form, esic_wage_ceiling: event.target.value })} /></label>
+              <label>PT amount<input type="number" min="0" step="0.01" value={form.pt_amount} onChange={(event) => setForm({ ...form, pt_amount: event.target.value })} /></label>
+              <label>PT gross threshold<input type="number" min="0" step="0.01" value={form.pt_threshold} onChange={(event) => setForm({ ...form, pt_threshold: event.target.value })} /></label>
+              <label>TDS rate (%)<input type="number" min="0" max="100" step="0.0001" value={form.tds_rate} onChange={(event) => setForm({ ...form, tds_rate: event.target.value })} /></label>
+            </div>
+            <label className="checkbox"><input type="checkbox" checked={form.pf_enabled} onChange={(event) => setForm({ ...form, pf_enabled: event.target.checked })} /> Enable PF</label>
+            <label className="checkbox"><input type="checkbox" checked={form.esic_enabled} onChange={(event) => setForm({ ...form, esic_enabled: event.target.checked })} /> Enable ESIC</label>
+            <label className="checkbox"><input type="checkbox" checked={form.pt_enabled} onChange={(event) => setForm({ ...form, pt_enabled: event.target.checked })} /> Enable professional tax</label>
+            <label className="checkbox"><input type="checkbox" checked={form.tds_enabled} onChange={(event) => setForm({ ...form, tds_enabled: event.target.checked })} /> Enable TDS</label>
+            <label>Notes<textarea rows={3} value={form.notes} onChange={(event) => setForm({ ...form, notes: event.target.value })} /></label>
+            <div className="directory-actions">
+              <button className="primary" type="submit" disabled={busy}>{busy ? 'Saving…' : editingId ? 'Save draft policy' : 'Create draft policy'}</button>
+              {editingId && <button className="page-button" type="button" disabled={busy} onClick={() => setEditingId(null)}>Cancel</button>}
+            </div>
+          </form>
+        </article>
+      )}
+      <article className="table-card">
+        <div className="table-heading"><div><p className="eyebrow">Versions</p><h2>Statutory policies</h2></div></div>
+        <div className="table-wrap">
+          <table>
+            <thead><tr><th>Name</th><th>Effective</th><th>PF</th><th>ESIC</th><th>PT / TDS</th><th>Status</th><th></th></tr></thead>
+            <tbody>
+              {policies.map((policy) => (
+                <tr key={policy.id}>
+                  <td>{policy.name}<div className="muted">{policy.country_code}</div></td>
+                  <td>{policy.effective_from}</td>
+                  <td>{policy.pf_enabled ? `${policy.pf_employee_rate}% / ${policy.pf_employer_rate}%` : 'Off'}</td>
+                  <td>{policy.esic_enabled ? `${policy.esic_employee_rate}% / ${policy.esic_employer_rate}%` : 'Off'}</td>
+                  <td>{policy.pt_enabled ? `${policy.pt_amount_minor / 100} PT` : 'PT off'} · {policy.tds_enabled ? `${policy.tds_rate}% TDS` : 'TDS off'}</td>
+                  <td><StatusPill value={policy.status} /></td>
+                  <td className="directory-actions">
+                    {canManage && policy.status === 'draft' && <button className="page-button" type="button" onClick={() => editPolicy(policy)}>Edit</button>}
+                    {canManage && policy.status === 'draft' && <button className="page-button" type="button" disabled={busy} onClick={() => void activate(policy.id)}>Activate</button>}
+                  </td>
+                </tr>
+              ))}
+              {policies.length === 0 && <tr><td colSpan={7} className="table-message">No statutory policies configured.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      </article>
+    </>
+  )
+}
