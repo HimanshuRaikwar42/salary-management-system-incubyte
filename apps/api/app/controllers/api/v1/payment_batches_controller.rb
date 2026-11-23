@@ -1,0 +1,89 @@
+module Api
+  module V1
+    class PaymentBatchesController < ApplicationController
+      before_action :authenticate_api_user!
+      before_action :require_admin!, only: [:create, :export, :pay]
+
+      def index
+        batches = PaymentBatch.includes(:payroll_run).where(organization_id: organization_scope_id).order(created_at: :desc)
+        render json: batches.map { |batch| batch_json(batch) }
+      end
+
+      def show
+        batch = find_batch
+        render json: batch_json(batch).merge(
+          items: batch.payment_batch_items.includes(:employee).map { |item| item_json(item) }
+        )
+      end
+
+      def create
+        run = payroll_runs.find(params[:payroll_run_id])
+        batch = PaymentBatchService.create!(payroll_run: run, actor: current_user, bank_format: params.fetch(:bank_format, "neft_csv"))
+        render json: batch_json(batch), status: :created
+      end
+
+      def export
+        batch = find_batch
+        csv = batch.export_csv.presence || BankExportService.render(batch)
+        AuditLogger.record(action: "payment_batch.exported", actor: current_user, organization: batch.organization, subject: batch)
+        send_data csv,
+                  filename: "payment-batch-#{batch.id}-#{batch.payroll_run.period}.csv",
+                  type: "text/csv",
+                  disposition: "attachment"
+      end
+
+      def pay
+        batch = PaymentBatchService.mark_paid!(
+          find_batch,
+          actor: current_user,
+          payment_reference: params[:payment_reference]
+        )
+        render json: batch_json(batch)
+      end
+
+      private
+
+      def payroll_runs
+        scope = PayrollRun.all
+        scope = scope.where(organization_id: current_user.organization_id) unless current_user.super_admin?
+        scope
+      end
+
+      def find_batch
+        scope = PaymentBatch.includes(:payroll_run, payment_batch_items: :employee)
+        scope = scope.where(organization_id: current_user.organization_id) unless current_user.super_admin?
+        scope.find(params[:id])
+      end
+
+      def batch_json(batch)
+        {
+          id: batch.id,
+          payroll_run_id: batch.payroll_run_id,
+          period: batch.payroll_run.period,
+          status: batch.status,
+          bank_format: batch.bank_format,
+          item_count: batch.item_count,
+          payable_count: batch.payable_count,
+          total_minor: batch.total_minor,
+          currency: batch.currency,
+          exported_at: batch.exported_at,
+          paid_at: batch.paid_at,
+          payment_reference: batch.payment_reference
+        }
+      end
+
+      def item_json(item)
+        {
+          id: item.id,
+          employee_name: item.employee.name,
+          employee_number: item.employee.employee_number,
+          amount_minor: item.amount_minor,
+          account_number_masked: item.account_number_masked,
+          ifsc: item.ifsc,
+          status: item.status,
+          failure_reason: item.failure_reason
+        }
+      end
+    end
+  end
+end

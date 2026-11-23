@@ -27,7 +27,11 @@ organization = Organization.create!(
     status: :verified,
     pf_applicable: index.even?,
     esic_applicable: false,
-    salary_account: true
+    salary_account: true,
+    account_name: employee.name,
+    encrypted_account_number: format("111100%08d", index + 1),
+    ifsc: "HDFC0001234",
+    bank_name: "HDFC Bank"
   ) unless employee.salary_profile
 
   SalaryStructure.create!(
@@ -44,6 +48,16 @@ organization = Organization.create!(
     appraisal_date: Date.new(2025, 1, 1),
     next_appraisal_date: Date.new(2026, 1, 1)
   )
+end
+
+StatutoryPolicy.find_or_create_by!(organization: organization, name: "Default PF policy") do |policy|
+  policy.country_code = organization.country_code.presence || "US"
+  policy.effective_from = Date.new(2024, 1, 1)
+  policy.status = :active
+  policy.pf_enabled = true
+  policy.pf_employee_rate = 12
+  policy.pf_employer_rate = 12
+  policy.pf_wage_ceiling_minor = 15_000_00
 end
 
 puts "Seeded #{Organization.count} organization and #{Employee.count} employees"

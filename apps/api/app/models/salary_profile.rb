@@ -1,4 +1,6 @@
 class SalaryProfile < ApplicationRecord
+  encrypts :encrypted_account_number
+
   belongs_to :employee
   belongs_to :verified_by, class_name: "Employee", optional: true
 

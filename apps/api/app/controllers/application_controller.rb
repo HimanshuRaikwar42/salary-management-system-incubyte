@@ -29,4 +29,24 @@ class ApplicationController < ActionController::API
       render json: { error: { code: "forbidden", message: "Organization access denied" } }, status: :forbidden
     end
   end
+
+  def organization_scope_id
+    current_user.super_admin? ? params[:organization_id] : current_user.organization_id
+  end
+
+  def scoped_organization
+    Organization.find(organization_scope_id)
+  end
+
+  def require_hr!
+    return if current_user.hr? || current_user.admin? || current_user.super_admin?
+
+    render json: { error: { code: "forbidden", message: "HR or higher access required" } }, status: :forbidden
+  end
+
+  def require_admin!
+    return if current_user.admin? || current_user.super_admin?
+
+    render json: { error: { code: "forbidden", message: "Administrator or super administrator access required" } }, status: :forbidden
+  end
 end

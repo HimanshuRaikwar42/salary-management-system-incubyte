@@ -2,6 +2,7 @@ class PayrollItem < ApplicationRecord
   belongs_to :payroll_run
   belongs_to :employee
   belongs_to :salary_structure, optional: true
+  has_one :payslip, dependent: :destroy
 
   enum :status, { calculated: 0, exception: 1, adjusted: 2, paid: 3, failed: 4 }
 

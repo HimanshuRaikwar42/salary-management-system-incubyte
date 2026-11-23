@@ -6,7 +6,13 @@ class Employee < ApplicationRecord
 
   has_one :salary_profile, dependent: :restrict_with_error
   has_many :salary_structures, dependent: :restrict_with_error
+  has_many :attendance_records, dependent: :restrict_with_error
+  has_many :payslips, dependent: :restrict_with_error
 
   validates :employee_number, presence: true, uniqueness: { scope: :organization_id }
   validates :email, presence: true
+
+  def name
+    [first_name, last_name].compact_blank.join(" ")
+  end
 end

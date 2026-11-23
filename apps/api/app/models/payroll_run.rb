@@ -2,7 +2,10 @@ class PayrollRun < ApplicationRecord
   belongs_to :organization
   belongs_to :created_by, class_name: "Employee", optional: true
   belongs_to :approved_by, class_name: "Employee", optional: true
+  belongs_to :submitted_by, class_name: "User", optional: true
   has_many :payroll_items, dependent: :restrict_with_error
+  has_many :payment_batches, dependent: :restrict_with_error
+  has_many :payslips, through: :payroll_items
 
   enum :run_type, { regular: 0, final_settlement: 1, correction: 2 }
   enum :status, { draft: 0, exceptions: 1, submitted: 2, approved: 3, locked: 4, paid: 5, voided: 6 }
@@ -20,10 +23,7 @@ class PayrollRun < ApplicationRecord
     )
   end
 
-  def lock!(approver:)
-    raise "Payroll has item exceptions" unless payroll_items.where(status: :exception).none?
-    raise "Payroll must be approved before locking" unless approved?
-
-    update!(locked_at: Time.current, approved_by: approver, status: :locked)
+  def exception_count
+    payroll_items.where(status: :exception).count
   end
 end
