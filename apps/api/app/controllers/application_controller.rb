@@ -5,6 +5,11 @@ class ApplicationController < ActionController::API
 
   def authenticate_api_user!
     authenticate_user!
+    return unless current_user
+    return if performed?
+    return if current_user.active? && (current_user.super_admin? || current_user.organization&.active?)
+
+    render json: { error: { code: "account_inactive", message: "This account or its organization is inactive" } }, status: :unauthorized
   end
 
   def authorize_super_admin!
@@ -48,5 +53,11 @@ class ApplicationController < ActionController::API
     return if current_user.admin? || current_user.super_admin?
 
     render json: { error: { code: "forbidden", message: "Administrator or super administrator access required" } }, status: :forbidden
+  end
+
+  def require_super_admin!
+    return if current_user.super_admin?
+
+    render json: { error: { code: "forbidden", message: "Super administrator access required" } }, status: :forbidden
   end
 end

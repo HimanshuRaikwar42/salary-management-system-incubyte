@@ -3,7 +3,8 @@ module Api
     class SessionsController < ApplicationController
       def create
         user = User.find_for_database_authentication(email: params[:email]&.downcase)
-        if user&.active? && user.valid_password?(params[:password])
+        organization_active = user&.super_admin? || user&.organization&.active?
+        if user&.active? && organization_active && user.valid_password?(params[:password])
           sign_in(user, store: false)
           render json: {
             token: request.env["warden-jwt_auth.token"],
@@ -15,7 +16,9 @@ module Api
       end
 
       def show
-        authenticate_user!
+        authenticate_api_user!
+        return if performed?
+
         render json: { user: { id: current_user.id, email: current_user.email, role: current_user.role, organization_id: current_user.organization_id } }
       end
 

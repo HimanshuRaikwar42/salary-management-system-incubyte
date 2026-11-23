@@ -6,6 +6,7 @@ module Api
 
       def index
         policies = StatutoryPolicy.where(organization_id: organization_scope_id).order(effective_from: :desc)
+        policies = policies.where(country_code: params[:country_code].to_s.upcase) if params[:country_code].present?
         render json: policies.map { |policy| policy_json(policy) }
       end
 
@@ -34,7 +35,11 @@ module Api
         raise DomainError, "Policy effective end date must be on or after its start date" if policy.effective_to.present? && policy.effective_to < policy.effective_from
 
         StatutoryPolicy.transaction do
-          active_policies = StatutoryPolicy.where(organization: policy.organization, status: :active).where.not(id: policy.id)
+          active_policies = StatutoryPolicy.where(
+            organization: policy.organization,
+            country_code: policy.country_code,
+            status: :active
+          ).where.not(id: policy.id)
           if active_policies.where("effective_from >= ?", policy.effective_from).exists?
             raise DomainError, "A policy effective on or after this date is already active"
           end

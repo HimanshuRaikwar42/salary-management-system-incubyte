@@ -69,10 +69,91 @@ class PayrollOperationsTest < ActiveSupport::TestCase
     assert encrypted_value.include?('"p"')
   end
 
+  test "payslips preserve organization and employee details from payroll lock" do
+    organization_name = @organization.name
+    employee_name = @employee.name
+    run = PayrollRun.create!(organization: @organization, period: "2027-02", run_type: :regular)
+    PayrollPreparationService.call(run)
+    PayrollStateService.submit!(run, actor: @hr)
+    PayrollStateService.approve!(run.reload, actor: @actor)
+    PayrollStateService.lock!(run.reload, actor: @actor)
+    payslip = Payslip.find_by!(payroll_item: run.payroll_items.first)
+
+    @organization.update!(name: "Renamed Org")
+    @employee.update!(first_name: "Changed")
+    pdf = payslip.ensure_pdf!.pdf_data
+
+    assert_includes payslip.reload.organization_snapshot, organization_name
+    assert_includes payslip.employee_snapshot, employee_name.split.first
+    assert_includes pdf, organization_name
+    assert_includes pdf, employee_name
+    assert_not_includes pdf, "Renamed Org"
+    assert_not_includes pdf, "Changed Lovelace"
+  end
+
   test "cannot skip payroll approval" do
     run = PayrollRun.create!(organization: @organization, period: "2026-11", run_type: :regular)
     PayrollPreparationService.call(run)
 
     assert_raises(DomainError) { PayrollStateService.approve!(run, actor: @actor) }
+  end
+
+  test "uses the statutory policy matching each employee country" do
+    @organization.update!(country_code: "US")
+    @employee.update!(country_code: "IN")
+    us_employee = Employee.create!(
+      organization: @organization,
+      employee_number: "EMP-101",
+      first_name: "Grace",
+      last_name: "Hopper",
+      email: "grace@example.com",
+      country_code: "US",
+      employment_status: :active
+    )
+    SalaryProfile.create!(employee: us_employee, pf_applicable: true, esic_applicable: false)
+    SalaryStructure.create!(
+      employee: us_employee,
+      organization: @organization,
+      status: :active,
+      effective_from: Date.new(2024, 1, 1),
+      ctc_minor: 60_000_00,
+      currency: "USD",
+      basic_minor: 30_000_00,
+      hra_minor: 15_000_00
+    )
+    us_policy = StatutoryPolicy.create!(
+      organization: @organization,
+      name: "US 8% policy",
+      country_code: "US",
+      effective_from: Date.new(2024, 1, 1),
+      status: :active,
+      pf_enabled: true,
+      pf_employee_rate: 8,
+      pf_employer_rate: 8,
+      pf_wage_ceiling_minor: 0,
+      esic_enabled: false,
+      pt_enabled: false,
+      tds_enabled: false
+    )
+
+    run = PayrollRun.create!(organization: @organization, period: "2026-12", run_type: :regular)
+    PayrollPreparationService.call(run)
+    india_item = run.payroll_items.find_by!(employee: @employee)
+    us_item = run.payroll_items.find_by!(employee: us_employee)
+
+    assert_equal 1_800_00, JSON.parse(india_item.calculation_trace).fetch("employee_pf_minor")
+    assert_equal 2_400_00, JSON.parse(us_item.calculation_trace).fetch("employee_pf_minor")
+    assert_equal us_policy.id, JSON.parse(us_item.calculation_trace).fetch("statutory_policy_id")
+  end
+
+  test "missing country policy creates a payroll exception rather than applying another country's rate" do
+    @employee.update!(country_code: "CA")
+    run = PayrollRun.create!(organization: @organization, period: "2027-01", run_type: :regular)
+    PayrollPreparationService.call(run)
+
+    item = run.payroll_items.find_by!(employee: @employee)
+    assert run.reload.exceptions?
+    assert_equal "exception", item.status
+    assert_match "No active statutory policy for country CA", item.calculation_trace
   end
 end

@@ -34,8 +34,8 @@ end
   end
 end
 
-StatutoryPolicy.find_or_create_by!(organization: organization, name: "India FY 2026 PF/ESIC") do |policy|
-  policy.country_code = "IN"
+StatutoryPolicy.find_or_create_by!(organization: organization, name: "US FY 2026 PF/ESIC") do |policy|
+  policy.country_code = "US"
   policy.effective_from = Date.new(2024, 1, 1)
   policy.status = :active
   policy.pf_enabled = true

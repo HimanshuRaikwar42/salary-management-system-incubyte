@@ -9,6 +9,7 @@ class User < ApplicationRecord
   enum :role, { hr: 0, admin: 1, super_admin: 2 }
 
   validates :email, presence: true, uniqueness: true
+  validates :organization_id, presence: true, unless: :super_admin?
 
   before_create :ensure_jti
   validates :active, inclusion: { in: [true, false] }

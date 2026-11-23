@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
 import { api } from '../lib/api'
 import { formatMoney } from '../lib/money'
 import { useAuth } from '../lib/auth'
 import { StatusPill } from '../components/StatusPill'
 import type { PageMeta, PayrollItem, PayrollRun } from '../types'
+import { Link } from 'react-router-dom'
 
-type RunDetail = PayrollRun & { items: PayrollItem[]; item_count: number; meta: PageMeta }
+type RunDetail = PayrollRun & { items: PayrollItem[]; item_count: number; meta: PageMeta; organization?: { name: string; legal_name: string | null; country_code: string; default_currency: string } }
 
 export function PayrollRunDetailPage({ currency }: { currency: string }) {
   const { id } = useParams()
@@ -62,7 +63,7 @@ export function PayrollRunDetailPage({ currency }: { currency: string }) {
       <article className="table-card">
         <div className="table-heading">
           <div>
-            <p className="eyebrow">Payroll run #{run.id}</p>
+            <p className="eyebrow">{run.organization?.name || 'Payroll'} · Run #{run.id}</p>
             <h2>{run.period} · {run.run_type}</h2>
           </div>
           <div className="directory-actions">
@@ -78,19 +79,24 @@ export function PayrollRunDetailPage({ currency }: { currency: string }) {
           <article><span>Gross</span><strong>{formatMoney(run.gross_minor, currency)}</strong></article>
           <article><span>Deductions</span><strong>{formatMoney(run.deductions_minor, currency)}</strong></article>
           <article><span>Net</span><strong>{formatMoney(run.net_minor, currency)}</strong></article>
+          <article><span>Employer cost</span><strong>{formatMoney(run.employer_cost_minor, currency)}</strong></article>
         </div>
         <div className="table-wrap">
           <table>
-            <thead><tr><th>Employee</th><th>Status</th><th>Payable days</th><th>LOP</th><th>Gross</th><th>Net</th></tr></thead>
+            <thead><tr><th>Employee</th><th>Status</th><th>Payable / period days</th><th>LOP / comp-off</th><th>Basic / HRA</th><th>PF / ESIC / PT / TDS</th><th>Gross</th><th>Deductions</th><th>Net</th><th>Employer cost</th></tr></thead>
             <tbody>
               {run.items.map((item) => (
                 <tr key={item.id}>
-                  <td>{item.employee_number}<div className="muted">{item.employee}</div></td>
+                  <td><Link to={`/employees/${item.employee_id}`}>{item.employee_number}<div className="muted">{item.employee}</div></Link></td>
                   <td><StatusPill value={item.status} /></td>
-                  <td>{item.payable_days}</td>
-                  <td>{item.lop_days}</td>
+                  <td>{item.payable_days} / {item.period_days}</td>
+                  <td>{item.lop_days} / {item.compoff_days}</td>
+                  <td>{formatMoney(Number(item.calculation.basic_minor || 0), item.currency)} / {formatMoney(Number(item.calculation.hra_minor || 0), item.currency)}</td>
+                  <td>{['employee_pf_minor', 'employee_esic_minor', 'pt_minor', 'tds_minor'].map((key) => formatMoney(Number(item.calculation[key] || 0), item.currency)).join(' / ')}</td>
                   <td>{formatMoney(item.gross_minor, item.currency)}</td>
+                  <td>{formatMoney(item.deductions_minor, item.currency)}</td>
                   <td>{formatMoney(item.net_minor, item.currency)}</td>
+                  <td>{formatMoney(item.employer_cost_minor, item.currency)}</td>
                 </tr>
               ))}
             </tbody>

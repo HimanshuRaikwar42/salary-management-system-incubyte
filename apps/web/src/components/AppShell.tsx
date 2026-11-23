@@ -1,11 +1,13 @@
 import { useState } from 'react'
-import { NavLink, Outlet } from 'react-router-dom'
+import { Link, NavLink, Outlet } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import type { Organization } from '../types'
 
 const links = [
   { to: '/', label: 'Overview', roles: ['hr', 'admin', 'super_admin'] },
   { to: '/employees', label: 'Employees', roles: ['hr', 'admin', 'super_admin'] },
+  { to: '/users', label: 'User access', roles: ['admin', 'super_admin'] },
+  { to: '/organizations', label: 'Organizations', roles: ['super_admin'] },
   { to: '/salary-structures', label: 'Salary structures', roles: ['hr', 'admin', 'super_admin'] },
   { to: '/payroll-runs', label: 'Payroll runs', roles: ['hr', 'admin', 'super_admin'] },
   { to: '/payslips', label: 'Payslips', roles: ['hr', 'admin', 'super_admin'] },
@@ -19,10 +21,12 @@ export function AppShell({
   organizations,
   selected,
   onSelect,
+  organizationName,
 }: {
   organizations: Organization[]
   selected: number | null
   onSelect: (id: number) => void
+  organizationName?: string
 }) {
   const { user, logout } = useAuth()
   const [menuOpen, setMenuOpen] = useState(false)
@@ -52,15 +56,20 @@ export function AppShell({
           </button>
           <div>
             <p className="eyebrow">{workspaceLabel}</p>
-            <h1>Compensation operations</h1>
+            <h1>{organizationName || 'Compensation operations'}</h1>
           </div>
           <div className="account-controls">
             {user && <span className="account-role">{user.role.replaceAll('_', ' ')}</span>}
             <button className="logout-button" type="button" onClick={() => void logout()}>Sign out</button>
           </div>
-          <select value={selected ?? ''} onChange={(event) => onSelect(Number(event.target.value))} aria-label="Organization">
-            {organizations.map((organization) => <option key={organization.id} value={organization.id}>{organization.name}</option>)}
-          </select>
+          {user?.role === 'super_admin' && (
+            <div className="account-controls">
+              <select value={selected ?? ''} onChange={(event) => onSelect(Number(event.target.value))} aria-label="Organization">
+                {organizations.map((organization) => <option key={organization.id} value={organization.id}>{organization.name}</option>)}
+              </select>
+              <Link to="/organizations">Manage organizations</Link>
+            </div>
+          )}
         </header>
         <Outlet />
       </section>

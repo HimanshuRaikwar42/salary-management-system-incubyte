@@ -24,7 +24,27 @@ module Api
       end
 
       def show
-        render json: structure_json(find_structure)
+        structure = find_structure
+        render json: structure_json(structure).merge(
+          employee: {
+            id: structure.employee.id,
+            name: structure.employee.name,
+            employee_number: structure.employee.employee_number,
+            email: structure.employee.email,
+            department: structure.employee.department,
+            designation: structure.employee.designation
+          },
+          organization: {
+            id: structure.organization.id,
+            name: structure.organization.name,
+            country_code: structure.organization.country_code,
+            default_currency: structure.organization.default_currency
+          },
+          approval: {
+            approved_at: structure.approved_at,
+            approved_by: structure.approved_by&.name
+          }
+        )
       end
 
       def create

@@ -88,7 +88,11 @@ curl -X POST http://localhost:3000/api/v1/login \
 
 Send the returned token as `Authorization: Bearer TOKEN` to protected endpoints. Set `DEVISE_JWT_SECRET_KEY` in production.
 
+Super Admins create and archive organizations and provision their Admin/HR accounts. Organization Admins can provision HR accounts in their own organization. Admins and HR can create, update, and separate employees, but only Admins can verify bank profiles. Any change to verified bank details resets the profile to onboarding.
+
 Payroll preparation and attendance imports are HR-or-higher operations. Salary structures are created and edited by HR-or-higher but require an administrator to approve. Payroll approval/locking, statutory policy configuration, payment batches, bank export, settlement recording, and audit-event access require an administrator. A payroll submitter cannot approve the same run.
+
+Statutory policies are selected by each employee's payroll country (falling back to the organization country) and run period. Multiple countries may each have active policies for an organization; overlapping effective dates for the same country are rejected. Payroll generates an exception when no active policy applies rather than applying a rate from another country.
 
 Only draft salary structures and statutory policies are editable. A payroll run with exceptions must be recalculated after fixing source data before it can be submitted. Locking a run generates immutable payslip snapshots. One payment batch is allowed per locked run; settlement recording requires at least one payable item and no missing bank details.
 
@@ -105,6 +109,13 @@ POST /api/v1/payroll_runs/:id/submit
 POST /api/v1/payroll_runs/:id/approve
 POST /api/v1/payroll_runs/:id/lock
 GET  /api/v1/payroll_runs/:id?page=1&per_page=25
+POST /api/v1/organizations
+POST /api/v1/users
+POST /api/v1/employees
+GET  /api/v1/employees/:id
+POST /api/v1/employees/:id/verify_payroll_profile
+POST /api/v1/statutory_policies
+GET  /api/v1/payslips/:id
 
 POST /api/v1/salary_structures
 PATCH /api/v1/salary_structures/:id

@@ -23,6 +23,13 @@ module Api
         render json: payroll_run_json(run).merge(
           items: items.offset((page - 1) * per_page).limit(per_page).map { |item| payroll_item_json(item) },
           item_count: item_count,
+          organization: {
+            id: run.organization.id,
+            name: run.organization.name,
+            legal_name: run.organization.legal_name,
+            country_code: run.organization.country_code,
+            default_currency: run.organization.default_currency
+          },
           meta: { page: page, per_page: per_page, total: item_count, total_pages: (item_count.to_f / per_page).ceil }
         )
       rescue ArgumentError
@@ -122,8 +129,17 @@ module Api
           gross_minor: item.gross_minor,
           deductions_minor: item.deductions_minor,
           net_minor: item.net_minor,
-          currency: item.currency
+          currency: item.currency,
+          employer_cost_minor: item.employer_cost_minor,
+          period_days: item.period_days,
+          calculation: parse_trace(item.calculation_trace)
         }
+      end
+
+      def parse_trace(raw)
+        JSON.parse(raw || "{}")
+      rescue JSON::ParserError
+        {}
       end
     end
   end

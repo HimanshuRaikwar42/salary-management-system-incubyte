@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { StatusPill } from '../components/StatusPill'
 import type { Employee, PageMeta } from '../types'
 
 export function EmployeesPage({ organizationId }: { organizationId: number | null }) {
-  const { token } = useAuth()
+  const { token, user } = useAuth()
   const [employees, setEmployees] = useState<Employee[]>([])
   const [meta, setMeta] = useState<PageMeta>({ page: 1, per_page: 25, total: 0, total_pages: 0 })
   const [page, setPage] = useState(1)
@@ -41,7 +42,10 @@ export function EmployeesPage({ organizationId }: { organizationId: number | nul
     <article className="table-card">
       <div className="table-heading">
         <div><p className="eyebrow">Directory</p><h2>Employees</h2></div>
-        <input value={searchInput} onChange={(event) => setSearchInput(event.target.value)} placeholder="Search employees" type="search" />
+        <div className="directory-actions">
+          <input value={searchInput} onChange={(event) => setSearchInput(event.target.value)} placeholder="Search employees" type="search" />
+          {(user?.role === 'hr' || user?.role === 'admin' || user?.role === 'super_admin') && <Link className="primary" to="/employees/new">Add employee</Link>}
+        </div>
       </div>
       {error && <div className="error inset" role="alert">{error}</div>}
       <div className="table-wrap">
@@ -50,7 +54,7 @@ export function EmployeesPage({ organizationId }: { organizationId: number | nul
           <tbody>
             {loading && <tr><td colSpan={4} className="table-message">Loading employees…</td></tr>}
             {!loading && employees.map((employee) => (
-              <tr key={employee.id}><td>{employee.name}</td><td>{employee.employee_number}</td><td><StatusPill value={employee.employment_status} /></td><td>{employee.email}</td></tr>
+              <tr key={employee.id}><td><Link to={`/employees/${employee.id}`}>{employee.name}</Link></td><td>{employee.employee_number}</td><td><StatusPill value={employee.employment_status} /></td><td>{employee.email}</td></tr>
             ))}
           </tbody>
         </table>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { api, download } from '../lib/api'
 import { formatMoney } from '../lib/money'
 import { useAuth } from '../lib/auth'
@@ -41,12 +42,12 @@ export function PayslipsPage({ organizationId }: { organizationId: number | null
           <tbody>
             {payslips.map((payslip) => (
               <tr key={payslip.id}>
-                <td>{payslip.employee_number}<div className="muted">{payslip.employee_name}</div></td>
+                <td><Link to={`/employees/${payslip.employee_id}`}>{payslip.employee_number}<div className="muted">{payslip.employee_name}</div></Link></td>
                 <td>{payslip.period}</td>
                 <td>{formatMoney(payslip.gross_minor, payslip.currency)}</td>
                 <td>{formatMoney(payslip.net_minor, payslip.currency)}</td>
                 <td className="muted">{payslip.checksum ? payslip.checksum.slice(0, 12) : 'Generated on download'}</td>
-                <td><button className="page-button" type="button" onClick={() => void downloadPdf(payslip)}>Download PDF</button></td>
+                <td className="directory-actions"><Link className="page-button" to={`/payslips/${payslip.id}`}>Details</Link><button className="page-button" type="button" onClick={() => void downloadPdf(payslip)}>Download PDF</button></td>
               </tr>
             ))}
             {payslips.length === 0 && <tr><td colSpan={6} className="table-message">Payslips appear after a payroll run is locked.</td></tr>}

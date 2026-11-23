@@ -21,7 +21,24 @@ module Api
       end
 
       def show
-        render json: payslip_json(find_payslip).merge(calculation_trace: parse_trace(find_payslip.payroll_item.calculation_trace))
+        payslip = find_payslip
+        item = payslip.payroll_item
+        render json: payslip_json(payslip).merge(
+          organization: parse_snapshot(payslip.organization_snapshot, PayslipGenerationService.organization_snapshot(payslip.organization)),
+          employee: parse_snapshot(payslip.employee_snapshot, PayslipGenerationService.employee_snapshot(payslip.employee)),
+          payroll_run: {
+            id: item.payroll_run_id,
+            period: item.payroll_run.period,
+            run_type: item.payroll_run.run_type,
+            status: item.payroll_run.status,
+            period_days: item.period_days,
+            payable_days: item.payable_days,
+            lop_days: item.lop_days,
+            compoff_days: item.compoff_days,
+            employer_cost_minor: item.employer_cost_minor
+          },
+          calculation_trace: parse_trace(item.calculation_trace)
+        )
       end
 
       def pdf
@@ -44,11 +61,13 @@ module Api
       end
 
       def payslip_json(payslip)
+        employee_snapshot = parse_snapshot(payslip.employee_snapshot, PayslipGenerationService.employee_snapshot(payslip.employee))
         {
           id: payslip.id,
           employee_id: payslip.employee_id,
-          employee_name: payslip.employee.name,
-          employee_number: payslip.employee.employee_number,
+          organization_id: payslip.organization_id,
+          employee_name: [employee_snapshot["first_name"], employee_snapshot["last_name"]].compact_blank.join(" "),
+          employee_number: employee_snapshot["employee_number"],
           period: payslip.period,
           gross_minor: payslip.gross_minor,
           deductions_minor: payslip.deductions_minor,
@@ -57,6 +76,14 @@ module Api
           checksum: payslip.checksum,
           generated_at: payslip.generated_at
         }
+      end
+
+      def parse_snapshot(raw, fallback)
+        return fallback if raw.blank?
+
+        JSON.parse(raw)
+      rescue JSON::ParserError
+        fallback
       end
 
       def parse_trace(raw)

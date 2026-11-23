@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_23_121000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_23_160000) do
   create_table "attendance_imports", force: :cascade do |t|
     t.integer "organization_id", null: false
     t.string "period", null: false
@@ -74,6 +74,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_23_121000) do
     t.integer "manager_id"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "country_code"
+    t.string "phone"
+    t.date "date_of_birth"
+    t.string "gender"
+    t.string "department"
+    t.string "designation"
+    t.string "employment_type"
+    t.string "work_location"
+    t.string "address_line1"
+    t.string "address_line2"
+    t.string "city"
+    t.string "state"
+    t.string "postal_code"
     t.index ["manager_id"], name: "index_employees_on_manager_id"
     t.index ["organization_id", "employee_number"], name: "index_employees_on_organization_id_and_employee_number", unique: true
     t.index ["organization_id"], name: "index_employees_on_organization_id"
@@ -96,6 +109,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_23_121000) do
     t.integer "status", default: 0, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "address_line1"
+    t.string "address_line2"
+    t.string "city"
+    t.string "state"
+    t.string "postal_code"
+    t.string "phone"
+    t.string "email"
+    t.string "website"
     t.index ["name"], name: "index_organizations_on_name", unique: true
   end
 
@@ -201,6 +222,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_23_121000) do
     t.datetime "generated_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.text "employee_snapshot"
+    t.text "organization_snapshot"
     t.index ["employee_id"], name: "index_payslips_on_employee_id"
     t.index ["organization_id", "period"], name: "index_payslips_on_organization_id_and_period"
     t.index ["organization_id"], name: "index_payslips_on_organization_id"
@@ -277,6 +300,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_23_121000) do
     t.text "notes"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.index ["organization_id", "country_code", "status", "effective_from"], name: "index_statutory_policies_on_org_country_status_date"
     t.index ["organization_id", "effective_from"], name: "index_statutory_policies_on_organization_id_and_effective_from"
     t.index ["organization_id"], name: "index_statutory_policies_on_organization_id"
   end

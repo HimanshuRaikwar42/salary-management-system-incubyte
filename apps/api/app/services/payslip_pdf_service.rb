@@ -12,17 +12,29 @@ class PayslipPdfService
 
   def render
     item = @payslip.payroll_item
-    employee = @payslip.employee
-    organization = @payslip.organization
+    employee = snapshot(@payslip.employee_snapshot, PayslipGenerationService.employee_snapshot(@payslip.employee))
+    organization = snapshot(@payslip.organization_snapshot, PayslipGenerationService.organization_snapshot(@payslip.organization))
     trace = parse_trace(item.calculation_trace)
+    employer_address = [organization["address_line1"], organization["address_line2"], organization["city"], organization["state"], organization["postal_code"], organization["country_code"]].compact_blank.join(", ")
     lines = [
-      organization.name.to_s,
+      organization["name"].to_s,
+      organization["legal_name"].to_s,
+      employer_address,
       "Payslip",
       "",
-      "Employee: #{employee.name}",
-      "Employee number: #{employee.employee_number}",
+      "Employee: #{[employee["first_name"], employee["last_name"]].compact_blank.join(" ")}",
+      "Employee number: #{employee["employee_number"]}",
+      "Department / designation: #{[employee["department"], employee["designation"]].compact_blank.join(" / ")}",
+      "Employee country: #{employee["country_code"]}",
+      "Employee email: #{employee["email"]}",
+      "Employee phone: #{employee["phone"]}",
+      "Work location: #{employee["work_location"]}",
+      "Home address: #{[employee["address_line1"], employee["address_line2"], employee["city"], employee["state"], employee["postal_code"]].compact_blank.join(", ")}",
+      "Tax IDs: PF #{employee.dig("salary_profile", "pf_number")} · ESIC #{employee.dig("salary_profile", "esic_number")}",
       "Period: #{@payslip.period}",
       "Currency: #{@payslip.currency}",
+      "Payable days: #{item.payable_days} / #{item.period_days}",
+      "LOP days: #{item.lop_days} · Comp-off days: #{item.compoff_days}",
       "",
       "Earnings",
       "  Basic: #{money(trace['basic_minor'])}",
@@ -35,15 +47,18 @@ class PayslipPdfService
       "  Professional tax: #{money(trace['pt_minor'])}",
       "  TDS: #{money(trace['tds_minor'])}",
       "  Total deductions: #{money(@payslip.deductions_minor)}",
+      "Employer contributions",
+      "  Provident fund: #{money(trace['employer_pf_minor'])}",
+      "  ESIC: #{money(trace['employer_esic_minor'])}",
       "",
       "Net pay: #{money(@payslip.net_minor)}",
-      "Payable days: #{item.payable_days} / #{item.period_days}",
-      "LOP days: #{item.lop_days}",
-      "Comp-off days: #{item.compoff_days}",
+      "Statutory policy ID: #{trace['statutory_policy_id'] || 'Not recorded'}",
+      "Bank: #{employee.dig("salary_profile", "bank_name")} · Account: #{employee.dig("salary_profile", "account_number_masked")} · IFSC: #{employee.dig("salary_profile", "ifsc")}",
+      "Organization contact: #{[organization["phone"], organization["email"], organization["website"]].compact_blank.join(" · ")}",
       "",
       "This document is generated from the locked payroll item snapshot.",
       "Checksum: #{@payslip.checksum || 'pending'}"
-    ]
+    ].reject(&:blank?)
 
     build_pdf(lines)
   end
@@ -59,6 +74,14 @@ class PayslipPdfService
     JSON.parse(raw)
   rescue JSON::ParserError
     {}
+  end
+
+  def snapshot(raw, fallback)
+    return fallback if raw.blank?
+
+    JSON.parse(raw)
+  rescue JSON::ParserError
+    fallback
   end
 
   def build_pdf(lines)

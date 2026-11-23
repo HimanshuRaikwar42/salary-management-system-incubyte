@@ -31,6 +31,7 @@ h1 { font-size:28px; } h2 { font-size:20px; }
 .status-exception, .status-failed, .status-missing-bank, .status-held { background:#fee2e2; color:#991b1b; }
 .status-inactive, .status-archived { background:#f3f4f6; color:#4b5563; }
 .error { background:#fee2e2; color:#991b1b; border-radius:8px; padding:12px; }
+.success { background:#dcfce7; color:#166534; border-radius:8px; padding:12px; }
 .error.inset { margin: 0 20px 16px; }
 .muted { color:#7b8496; font-size:12px; margin-top:4px; }
 .form-card .stack-form { padding: 0 20px 20px; display:grid; gap:14px; }
@@ -53,6 +54,7 @@ a { color:#4f46e5; }
 .account-role { background:#eef2ff; color:#4338ca; border-radius:999px; padding:6px 10px; text-transform:capitalize; font-size:12px; }
 .logout-button { border:1px solid #d8deea; background:white; border-radius:8px; padding:8px 10px; cursor:pointer; }
 .directory-actions { display:flex; align-items:center; gap:12px; }
+.directory-actions a.primary { text-decoration:none; }
 .search-label input { min-width:220px; border:1px solid #d8deea; border-radius:8px; padding:10px 12px; color:#172033; background:white; }
 .pagination { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:14px 20px; border-top:1px solid #edf0f5; color:#687386; font-size:14px; }
 .pagination-controls { display:flex; align-items:center; gap:8px; }

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import type { FormEvent } from 'react'
 import { api } from '../lib/api'
 import { formatMoney } from '../lib/money'
@@ -183,12 +184,13 @@ export function SalaryStructuresPage({ organizationId, currency }: { organizatio
             <tbody>
               {structures.map((structure) => (
                 <tr key={structure.id}>
-                  <td>{structure.employee_number}<div className="muted">{structure.employee_name}</div></td>
+                  <td><Link to={`/employees/${structure.employee_id}`}>{structure.employee_number}<div className="muted">{structure.employee_name}</div></Link></td>
                   <td>{structure.effective_from}{structure.effective_to ? ` → ${structure.effective_to}` : ''}</td>
                   <td>{formatMoney(structure.ctc_minor, structure.currency)}</td>
                   <td>{formatMoney(structure.basic_minor, structure.currency)} / {formatMoney(structure.hra_minor, structure.currency)}</td>
                   <td><StatusPill value={structure.status} /></td>
                   <td className="directory-actions">
+                    <Link className="page-button" to={`/salary-structures/${structure.id}`}>Details</Link>
                     {structure.status === 'pending' && canEdit && <button className="page-button" type="button" onClick={() => editStructure(structure)}>Edit</button>}
                     {structure.status === 'pending' && canApprove && <button className="page-button" type="button" onClick={() => void approve(structure.id)}>Approve</button>}
                   </td>

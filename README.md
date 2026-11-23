@@ -134,22 +134,26 @@ curl -X DELETE http://localhost:3000/api/v1/logout \
 
 ### Role permissions
 
-- **Super Admin:** access all organizations and perform all operations, including viewing the audit trail.
-- **Admin:** configure salary/statutory records, approve and lock payroll, generate bank files, record payment settlement, and view the audit trail within their organization.
-- **HR:** import attendance, prepare/recalculate payroll, create/edit pending salary structures, and submit payroll for approval within their organization. HR cannot view the audit trail or perform administrator-only actions.
+- **Super Admin:** create/update/archive organizations, provision organization Admin and HR accounts, access all organizations, and perform all operations including audit review.
+- **Admin:** manage employees and their organization’s HR accounts, verify payroll bank profiles, configure country policies, approve and lock payroll, generate bank files, record settlement, and view the organization audit trail.
+- **HR:** create/update/separate employees, import attendance, prepare/recalculate payroll, create/edit pending salary structures, and submit payroll for approval. HR cannot provision accounts, verify bank profiles, view the audit trail, or perform administrator-only actions.
+
+Organizations are archived rather than deleted, user accounts are deactivated rather than removed, and employees are separated rather than physically deleted. These actions preserve payroll and audit history. Deactivated users and users assigned to inactive organizations cannot authenticate or continue using an old token.
 
 Set `DEVISE_JWT_SECRET_KEY` in production to a strong secret that is separate from the Rails secret key.
 Bank account numbers are encrypted with Rails Active Record Encryption. Configure stable production-only values for `ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY`, `ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY`, and `ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT` in the deployment secret manager. Back them up securely and do not rotate them without an encryption-key rotation plan; loss of these keys makes encrypted bank data unreadable.
 
 ## Payroll workflows
 
-1. HR creates an effective-dated salary structure. It stays pending until an administrator approves it; approved structures replace overlapping active structures without editing locked payroll snapshots.
-2. An administrator configures and activates a draft statutory policy for the organization's effective period. Validate country-specific rates and thresholds with qualified payroll/legal advisors before use.
-3. HR imports attendance/leave records for a month. Invalid or cross-organization employee rows are rejected and summarized in the import history.
-4. HR prepares a regular, correction, or final-settlement run. Salary components are prorated in integer minor currency units, and the run captures attendance and statutory calculation details.
-5. HR resolves missing-data exceptions (for example, by creating and getting a salary structure approved or correcting attendance), then recalculates the exception run and submits a clean draft.
-6. An administrator approves and locks the submitted run. Locking freezes the payroll item snapshot and generates downloadable payslip PDFs.
-7. An administrator creates one payment batch per locked payroll run, reviews payable/missing-bank rows, exports the supported NEFT CSV, and records the settlement reference after confirming payment externally.
+1. A Super Admin creates an organization with its legal name, country, currency, and optional address/contact details, then provisions its Admin and HR accounts. An Admin can provision HR accounts within their own organization.
+2. HR creates an employee profile with the payroll country, employment information, tax eligibility, and bank information. Bank details stay unverified until an Admin verifies them. Updating verified bank details returns the profile to onboarding.
+3. HR creates an effective-dated salary structure. It stays pending until an administrator approves it; approved structures replace overlapping active structures without editing locked payroll snapshots.
+4. An administrator creates and activates effective-dated statutory policies per country. The same organization can have active policies for multiple countries; only overlapping effective dates for the same country are blocked. Payroll uses the employee's payroll country, falling back to the organization's country. If no active policy applies for that country and month, the employee's payroll item is held as an exception rather than silently using another country's rate.
+5. HR imports attendance/leave records for a month. Invalid or cross-organization employee rows are rejected and summarized in the import history.
+6. HR prepares a regular, correction, or final-settlement run. Salary components are prorated in integer minor currency units, and the run captures attendance and country-specific statutory calculation details.
+7. HR resolves missing-data exceptions (for example, by creating and getting a salary structure approved, configuring a country policy, or correcting attendance), then recalculates the exception run and submits a clean draft.
+8. An administrator approves and locks the submitted run. Locking freezes payroll calculations, employee/company identity details, and generates downloadable detailed payslip PDFs. Employee, salary structure, payroll run, and payslip detail pages expose the connected records and history.
+9. An administrator creates one payment batch per locked payroll run, reviews payable/missing-bank rows, exports the supported NEFT CSV, and records the settlement reference after confirming the payment externally.
 
 The application does **not** connect to a bank or transmit money. CSV generation and manual settlement recording must not be treated as confirmation from a bank. Only the NEFT CSV format is implemented. Statutory rates are configurable, but the application does not guarantee legal compliance or calculate progressive TDS slabs.
 
@@ -161,8 +165,12 @@ Money entered in salary and statutory forms uses the organization's selected cur
 - `GET /api/v1/health` — application health check
 - `GET /api/v1/organizations`
 - `GET /api/v1/organizations/:id`
+- `POST /api/v1/organizations`, `PATCH/DELETE /api/v1/organizations/:id` — Super Admin create/update/archive
+- `GET/POST /api/v1/users`, `PATCH/DELETE /api/v1/users/:id` — organization-scoped account management
 - `GET /api/v1/employees?organization_id=:id`
 - `GET /api/v1/employees/:id`
+- `POST /api/v1/employees`, `PATCH/DELETE /api/v1/employees/:id` — create/update/separate employee
+- `POST /api/v1/employees/:id/verify_payroll_profile` — Admin bank-profile verification
 - `GET /api/v1/payroll_runs?organization_id=:id`
 - `POST /api/v1/payroll_runs`
 - `GET /api/v1/payroll_runs/:id?page=:page&per_page=:size`
@@ -171,9 +179,9 @@ Money entered in salary and statutory forms uses the organization's selected cur
 - `POST /api/v1/payroll_runs/:id/approve`
 - `POST /api/v1/payroll_runs/:id/lock`
 - `GET/POST /api/v1/salary_structures`, `PATCH /api/v1/salary_structures/:id`, `POST /api/v1/salary_structures/:id/approve`
-- `GET /api/v1/payslips` and `GET /api/v1/payslips/:id/pdf`
+- `GET /api/v1/payslips`, `GET /api/v1/payslips/:id`, and `GET /api/v1/payslips/:id/pdf`
 - `GET/POST /api/v1/payment_batches`, `GET /api/v1/payment_batches/:id/export`, `POST /api/v1/payment_batches/:id/pay`
-- `GET/POST /api/v1/statutory_policies`, `PATCH /api/v1/statutory_policies/:id`, and `POST /api/v1/statutory_policies/:id/activate`
+- `GET/POST /api/v1/statutory_policies?country_code=XX`, `PATCH /api/v1/statutory_policies/:id`, and `POST /api/v1/statutory_policies/:id/activate`
 - `GET /api/v1/audit_events`
 - `GET /api/v1/attendance_imports`, `GET /api/v1/attendance_records`, and `POST /api/v1/attendance_imports`
 - `POST /api/v1/integrations/attendance`
@@ -238,13 +246,14 @@ Implemented and testable:
 
 - Devise JWT login/logout and role-based access
 - Super Admin, Admin, and HR roles
-- Organization-scoped employee directory
+- Super Admin organization setup and user provisioning, with organization-scoped Admin/HR accounts
+- Organization-scoped employee CRUD, payroll profile verification, employee detail history, and non-destructive separation
 - 10,000-employee seeding
 - Effective-dated salary structures with pending/approve workflow
 - Payroll run creation, exception recalculation, submit, approve, and lock controls with paginated item details
-- Payslip PDF generation from locked payroll snapshots
+- Detailed payslip show pages and PDF generation from locked employee, organization, and payroll snapshots
 - Single-batch-per-run disbursement tracking with masked bank details, NEFT CSV export, and manual settlement references
-- Effective-dated statutory policy configuration (PF/ESIC/PT/TDS)
+- Effective-dated, country-specific statutory policy configuration (PF/ESIC/PT/TDS), automatically selected by employee payroll country; missing policies create payroll exceptions
 - Searchable employee salary management with pending structure edits and administrative approval
 - Auditable payroll, salary, statutory, attendance, payslip download, export, and payment actions
 - Validated attendance/leave imports used in monthly payroll calculations

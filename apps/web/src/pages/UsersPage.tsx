@@ -1,0 +1,132 @@
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { api } from '../lib/api'
+import { useAuth } from '../lib/auth'
+import type { ManagedUser } from '../types'
+
+export function UsersPage({ organizationId }: { organizationId: number | null }) {
+  const { token, user } = useAuth()
+  const [users, setUsers] = useState<ManagedUser[]>([])
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [role, setRole] = useState<'admin' | 'hr'>('hr')
+  const [editingUserId, setEditingUserId] = useState<number | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const isSuperAdmin = user?.role === 'super_admin'
+
+  const load = useCallback(async () => {
+    if (!token || (!isSuperAdmin && !organizationId)) {
+      setUsers([])
+      return
+    }
+    const query = isSuperAdmin && organizationId ? `?organization_id=${organizationId}` : ''
+    setUsers(await api<ManagedUser[]>(`/users${query}`, token))
+  }, [token, isSuperAdmin, organizationId])
+
+  useEffect(() => {
+    load().catch((caught) => setError(caught instanceof Error ? caught.message : 'Could not load users'))
+  }, [load])
+
+  async function createUser(event: FormEvent) {
+    event.preventDefault()
+    if (!token || !organizationId || busy) return
+    setBusy(true)
+    try {
+      const payload: { organization_id?: number; email: string; password?: string; role?: string } = { email: email.trim() }
+      if (editingUserId) {
+        if (password) payload.password = password
+        if (isSuperAdmin) {
+          payload.organization_id = organizationId
+          payload.role = role
+        }
+      } else {
+        payload.organization_id = organizationId
+        payload.password = password
+        payload.role = role
+      }
+      await api(editingUserId ? `/users/${editingUserId}` : '/users', token, {
+        method: editingUserId ? 'PATCH' : 'POST',
+        body: JSON.stringify(payload),
+      })
+      const savedEmail = email.trim()
+      setEmail('')
+      setPassword('')
+      setRole('hr')
+      setEditingUserId(null)
+      setError(null)
+      setNotice(editingUserId ? `Updated ${savedEmail}.` : `Account created for ${savedEmail}. Share the initial password securely.`)
+      await load()
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Could not create user')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  function editUser(record: ManagedUser) {
+    setEditingUserId(record.id)
+    setEmail(record.email)
+    setPassword('')
+    setRole(record.role === 'admin' ? 'admin' : 'hr')
+    setNotice(null)
+  }
+
+  async function setActive(record: ManagedUser, active: boolean) {
+    if (!token || busy) return
+    setBusy(true)
+    try {
+      if (active) {
+        await api(`/users/${record.id}`, token, { method: 'PATCH', body: JSON.stringify({ active: true }) })
+      } else {
+        await api(`/users/${record.id}`, token, { method: 'DELETE' })
+      }
+      setError(null)
+      await load()
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Could not update user')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <>
+      {error && <div className="error" role="alert">{error}</div>}
+      {notice && <div className="success" role="status">{notice}</div>}
+      <article className="table-card form-card">
+        <div className="table-heading"><div><p className="eyebrow">Access management</p><h2>{editingUserId ? 'Edit organization user' : 'Add organization user'}</h2></div></div>
+        {!organizationId && <p className="muted">Select an active organization to provision its users.</p>}
+        <form className="stack-form" onSubmit={(event) => void createUser(event)}>
+          <div className="form-grid">
+            <label>Email<input required type="email" value={email} onChange={(event) => setEmail(event.target.value)} /></label>
+            <label>{editingUserId ? 'New password (optional)' : 'Initial password'}<input required={!editingUserId} minLength={8} type="password" value={password} onChange={(event) => setPassword(event.target.value)} /></label>
+            <label>Role<select disabled={Boolean(editingUserId && !isSuperAdmin)} value={role} onChange={(event) => setRole(event.target.value as 'admin' | 'hr')}>
+              {isSuperAdmin && <option value="admin">Admin</option>}
+              <option value="hr">HR</option>
+            </select></label>
+          </div>
+          <p className="muted">Admins can provision HR accounts within their organization. Only Super Admin can provision organization Admins.</p>
+          <div className="directory-actions"><button className="primary" type="submit" disabled={busy || !organizationId}>{busy ? 'Saving…' : editingUserId ? 'Save account' : 'Create account'}</button>{editingUserId && <button className="page-button" type="button" onClick={() => { setEditingUserId(null); setEmail(''); setPassword(''); setRole('hr') }}>Cancel</button>}</div>
+        </form>
+      </article>
+      <article className="table-card">
+        <div className="table-heading"><div><p className="eyebrow">Organization access</p><h2>Users</h2></div></div>
+        <div className="table-wrap">
+          <table>
+            <thead><tr><th>Email</th><th>Organization</th><th>Role</th><th>Status</th><th></th></tr></thead>
+            <tbody>
+              {users.map((record) => (
+                <tr key={record.id}>
+                  <td>{record.email}</td><td>{record.organization_name || 'All organizations'}</td><td>{record.role.replaceAll('_', ' ')}</td><td>{record.active ? 'Active' : 'Inactive'}</td>
+                  <td className="directory-actions">{record.role !== 'super_admin' && <>{(isSuperAdmin || record.role === 'hr') && <button className="page-button" type="button" disabled={busy} onClick={() => editUser(record)}>Edit</button>}{record.id !== user?.id && <button className="page-button" type="button" disabled={busy} onClick={() => void setActive(record, !record.active)}>{record.active ? 'Deactivate' : 'Reactivate'}</button>}</>}</td>
+                </tr>
+              ))}
+              {users.length === 0 && <tr><td colSpan={5} className="table-message">No users found for this organization.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      </article>
+    </>
+  )
+}

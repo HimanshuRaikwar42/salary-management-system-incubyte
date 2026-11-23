@@ -8,6 +8,7 @@ class Api::V1::PayrollLifecycleTest < ActionDispatch::IntegrationTest
     @employee = Employee.create!(organization: @organization, employee_number: "EMP-200", first_name: "Grace", last_name: "Hopper", email: "grace@example.com", employment_status: :active)
     SalaryProfile.create!(employee: @employee, status: :verified, pf_applicable: true, salary_account: true, account_name: "Grace Hopper", encrypted_account_number: "998877665544", ifsc: "ICIC0000456")
     SalaryStructure.create!(employee: @employee, organization: @organization, status: :active, effective_from: Date.new(2024, 1, 1), ctc_minor: 80_000_00, currency: "INR", basic_minor: 40_000_00, hra_minor: 20_000_00)
+    StatutoryPolicy.create!(organization: @organization, name: "India statutory policy", country_code: "IN", effective_from: Date.new(2024, 1, 1), status: :active)
   end
 
   test "hr prepares and submits while admin approves locks and exports" do
@@ -30,6 +31,13 @@ class Api::V1::PayrollLifecycleTest < ActionDispatch::IntegrationTest
     get "/api/v1/payslips", params: { organization_id: @organization.id }, headers: admin_headers
     assert_response :success
     payslip_id = response.parsed_body.fetch("data").first.fetch("id")
+    get "/api/v1/payslips/#{payslip_id}", headers: admin_headers
+    assert_response :success
+    assert_equal @organization.name, response.parsed_body.dig("organization", "name")
+    assert_equal "IN", response.parsed_body.dig("employee", "country_code")
+    assert_equal "IN", response.parsed_body.dig("calculation_trace", "employee_country_code")
+    assert_equal "2026-11", response.parsed_body.dig("payroll_run", "period")
+
     get "/api/v1/payslips/#{payslip_id}/pdf", headers: admin_headers
     assert_response :success
     assert_equal "application/pdf", response.media_type
@@ -101,6 +109,34 @@ class Api::V1::PayrollLifecycleTest < ActionDispatch::IntegrationTest
     post "/api/v1/statutory_policies/#{policy_id}/activate", headers: headers, as: :json
     assert_response :success
     assert_equal "active", response.parsed_body.fetch("status")
+  end
+
+  test "activating a policy archives only the preceding version in the same country" do
+    us_policy = StatutoryPolicy.create!(
+      organization: @organization,
+      name: "US policy",
+      country_code: "US",
+      effective_from: Date.new(2024, 1, 1),
+      status: :active
+    )
+    headers = login(@admin)
+    post "/api/v1/statutory_policies", params: {
+      organization_id: @organization.id,
+      name: "India FY 2027",
+      country_code: "IN",
+      effective_from: "2027-04-01"
+    }, headers: headers, as: :json
+    assert_response :created
+    policy_id = response.parsed_body.fetch("id")
+
+    post "/api/v1/statutory_policies/#{policy_id}/activate", headers: headers, as: :json
+
+    assert_response :success
+    assert us_policy.reload.active?
+    india_policy = StatutoryPolicy.find_by!(name: "India statutory policy")
+    assert_equal "archived", india_policy.status
+    assert_equal Date.new(2027, 3, 31), india_policy.effective_to
+    assert_equal "active", StatutoryPolicy.find(policy_id).status
   end
 
   test "attendance imports are organization-scoped and report rejected records" do

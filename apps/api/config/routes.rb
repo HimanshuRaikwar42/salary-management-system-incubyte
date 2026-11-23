@@ -9,8 +9,11 @@ Rails.application.routes.draw do
       post "login", to: "sessions#create"
       delete "logout", to: "sessions#destroy"
       get "me", to: "sessions#show"
-      resources :organizations, only: [:index, :show]
-      resources :employees, only: [:index, :show]
+      resources :organizations, only: [:index, :show, :create, :update, :destroy]
+      resources :users, only: [:index, :create, :update, :destroy]
+      resources :employees, only: [:index, :show, :create, :update, :destroy] do
+        member { post :verify_payroll_profile }
+      end
       resources :salary_structures, only: [:index, :show, :create, :update] do
         member { post :approve }
       end

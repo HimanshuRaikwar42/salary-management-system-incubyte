@@ -1,6 +1,57 @@
 export type SessionUser = { id: number; email: string; role: string; organization_id: number | null }
-export type Organization = { id: number; name: string; country_code: string; default_currency: string }
-export type Employee = { id: number; employee_number: string; name: string; email: string; employment_status: string }
+export type Organization = {
+  id: number
+  name: string
+  legal_name?: string | null
+  country_code: string
+  default_currency: string
+  timezone?: string | null
+  status?: string
+  address_line1?: string | null
+  address_line2?: string | null
+  city?: string | null
+  state?: string | null
+  postal_code?: string | null
+  phone?: string | null
+  email?: string | null
+  website?: string | null
+}
+export type ManagedUser = {
+  id: number
+  organization_id: number | null
+  organization_name: string | null
+  email: string
+  role: 'hr' | 'admin' | 'super_admin'
+  active: boolean
+  created_at: string
+}
+export type Employee = {
+  id: number
+  organization_id: number
+  employee_number: string
+  first_name: string
+  last_name: string
+  name: string
+  email: string
+  employment_status: string
+  joining_date: string | null
+  confirmation_date?: string | null
+  separation_date?: string | null
+  manager_id?: number | null
+  country_code: string
+  phone?: string | null
+  date_of_birth?: string | null
+  gender?: string | null
+  department?: string | null
+  designation?: string | null
+  employment_type?: string | null
+  work_location?: string | null
+  address_line1?: string | null
+  address_line2?: string | null
+  city?: string | null
+  state?: string | null
+  postal_code?: string | null
+}
 export type PageMeta = { page: number; per_page: number; total: number; total_pages: number }
 export type PayrollRun = {
   id: number
@@ -20,17 +71,22 @@ export type PayrollRun = {
 }
 export type PayrollItem = {
   id: number
+  employee_id: number
   employee: string
   employee_number: string
   status: string
   payable_days: number
   lop_days: number
+  compoff_days: number
   gross_minor: number
   deductions_minor: number
   net_minor: number
   currency: string
+  employer_cost_minor: number
+  period_days: number
+  calculation: Record<string, number | string | null>
 }
-export type PayrollItemPage = { items: PayrollItem[]; item_count: number; meta: PageMeta }
+export type PayrollItemPage = { items: PayrollItem[]; item_count: number; meta: PageMeta; organization: Organization }
 export type SalaryStructure = {
   id: number
   employee_id: number
@@ -59,6 +115,25 @@ export type Payslip = {
   net_minor: number
   currency: string
   checksum: string | null
+  organization_id?: number
+  employee_id?: number
+  generated_at?: string | null
+}
+export type PayslipDetail = Payslip & {
+  organization: Organization
+  employee: Employee & { salary_profile?: Record<string, string | null> }
+  payroll_run: {
+    id: number
+    period: string
+    run_type: string
+    status: string
+    period_days: number
+    payable_days: number
+    lop_days: number
+    compoff_days: number
+    employer_cost_minor: number
+  }
+  calculation_trace: Record<string, number | string | null>
 }
 export type PaymentBatch = {
   id: number

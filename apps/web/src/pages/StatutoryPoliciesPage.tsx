@@ -26,14 +26,16 @@ const emptyForm = {
   notes: '',
 }
 
-export function StatutoryPoliciesPage({ organizationId }: { organizationId: number | null }) {
+export function StatutoryPoliciesPage({ organizationId, organizationCountry = '' }: { organizationId: number | null; organizationCountry?: string }) {
   const { token, user } = useAuth()
   const [policies, setPolicies] = useState<StatutoryPolicy[]>([])
+  const [countryFilter, setCountryFilter] = useState('')
   const [form, setForm] = useState(() => ({ ...emptyForm, effective_from: new Date().toISOString().slice(0, 10) }))
   const [editingId, setEditingId] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const canManage = user?.role === 'admin' || user?.role === 'super_admin'
+  const visiblePolicies = countryFilter ? policies.filter((policy) => policy.country_code === countryFilter) : policies
 
   const load = useCallback(async () => {
     if (!token || !organizationId) {
@@ -48,6 +50,10 @@ export function StatutoryPoliciesPage({ organizationId }: { organizationId: numb
   useEffect(() => {
     load().catch((caught) => setError(caught instanceof Error ? caught.message : 'Could not load policies'))
   }, [load])
+
+  useEffect(() => {
+    if (!editingId && organizationCountry) setForm((current) => ({ ...current, country_code: organizationCountry }))
+  }, [organizationId, organizationCountry, editingId])
 
   async function createPolicy(event: FormEvent) {
     event.preventDefault()
@@ -83,7 +89,7 @@ export function StatutoryPoliciesPage({ organizationId }: { organizationId: numb
         })
       }
       setEditingId(null)
-      setForm({ ...emptyForm, effective_from: new Date().toISOString().slice(0, 10) })
+      setForm({ ...emptyForm, country_code: organizationCountry || emptyForm.country_code, effective_from: new Date().toISOString().slice(0, 10) })
       setError(null)
       await load()
     } catch (caught) {
@@ -136,7 +142,7 @@ export function StatutoryPoliciesPage({ organizationId }: { organizationId: numb
       {error && <div className="error" role="alert">{error}</div>}
       {canManage && (
         <article className="table-card form-card">
-          <div className="table-heading"><div><p className="eyebrow">Jurisdiction</p><h2>{editingId ? 'Edit draft policy' : 'Configure statutory rates'}</h2></div></div>
+          <div className="table-heading"><div><p className="eyebrow">Jurisdiction</p><h2>{editingId ? 'Edit draft policy' : 'Configure statutory rates'}</h2><p className="muted">Policies are selected automatically from each employee’s payroll country and the payroll period. Payroll will be held for review if no active country policy applies.</p></div></div>
           <form className="stack-form" onSubmit={(event) => void createPolicy(event)}>
             <div className="form-grid">
               <label>Name<input required value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} /></label>
@@ -166,15 +172,18 @@ export function StatutoryPoliciesPage({ organizationId }: { organizationId: numb
         </article>
       )}
       <article className="table-card">
-        <div className="table-heading"><div><p className="eyebrow">Versions</p><h2>Statutory policies</h2></div></div>
+        <div className="table-heading">
+          <div><p className="eyebrow">Country-specific versions</p><h2>Statutory policies</h2></div>
+          <label>Country filter<select value={countryFilter} onChange={(event) => setCountryFilter(event.target.value)}><option value="">All countries</option>{Array.from(new Set(policies.map((policy) => policy.country_code))).sort().map((country) => <option key={country} value={country}>{country}</option>)}</select></label>
+        </div>
         <div className="table-wrap">
           <table>
             <thead><tr><th>Name</th><th>Effective</th><th>PF</th><th>ESIC</th><th>PT / TDS</th><th>Status</th><th></th></tr></thead>
             <tbody>
-              {policies.map((policy) => (
+              {visiblePolicies.map((policy) => (
                 <tr key={policy.id}>
                   <td>{policy.name}<div className="muted">{policy.country_code}</div></td>
-                  <td>{policy.effective_from}</td>
+                  <td>{policy.effective_from}{policy.effective_to ? ` – ${policy.effective_to}` : ' – Open ended'}</td>
                   <td>{policy.pf_enabled ? `${policy.pf_employee_rate}% / ${policy.pf_employer_rate}%` : 'Off'}</td>
                   <td>{policy.esic_enabled ? `${policy.esic_employee_rate}% / ${policy.esic_employer_rate}%` : 'Off'}</td>
                   <td>{policy.pt_enabled ? `${policy.pt_amount_minor / 100} PT` : 'PT off'} · {policy.tds_enabled ? `${policy.tds_rate}% TDS` : 'TDS off'}</td>
@@ -185,7 +194,7 @@ export function StatutoryPoliciesPage({ organizationId }: { organizationId: numb
                   </td>
                 </tr>
               ))}
-              {policies.length === 0 && <tr><td colSpan={7} className="table-message">No statutory policies configured.</td></tr>}
+              {visiblePolicies.length === 0 && <tr><td colSpan={7} className="table-message">No policies match this country. Add a draft policy before preparing payroll for employees in that country.</td></tr>}
             </tbody>
           </table>
         </div>
