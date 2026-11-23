@@ -1,6 +1,13 @@
+require "prawn"
+require "prawn/table"
+
 class PayslipPdfService
-  PAGE_WIDTH = 612
-  PAGE_HEIGHT = 792
+  NAVY = "1F2E57"
+  BLUE = "5866C1"
+  PALE_BLUE = "F0F2FC"
+  TEXT = "292F3D"
+  MUTED = "6B7280"
+  RULE = "D1D5DB"
 
   def self.render(payslip)
     new(payslip).render
@@ -8,112 +15,276 @@ class PayslipPdfService
 
   def initialize(payslip)
     @payslip = payslip
+    @item = payslip.payroll_item
+    @employee = snapshot(payslip.employee_snapshot, PayslipGenerationService.employee_snapshot(payslip.employee))
+    @organization = snapshot(payslip.organization_snapshot, PayslipGenerationService.organization_snapshot(payslip.organization))
+    @trace = parse_trace(@item.calculation_trace)
+    @salary_profile = @employee["salary_profile"] || {}
   end
 
   def render
-    item = @payslip.payroll_item
-    employee = snapshot(@payslip.employee_snapshot, PayslipGenerationService.employee_snapshot(@payslip.employee))
-    organization = snapshot(@payslip.organization_snapshot, PayslipGenerationService.organization_snapshot(@payslip.organization))
-    trace = parse_trace(item.calculation_trace)
-    employer_address = [organization["address_line1"], organization["address_line2"], organization["city"], organization["state"], organization["postal_code"], organization["country_code"]].compact_blank.join(", ")
-    lines = [
-      organization["name"].to_s,
-      organization["legal_name"].to_s,
-      employer_address,
-      "Payslip",
-      "",
-      "Employee: #{[employee["first_name"], employee["last_name"]].compact_blank.join(" ")}",
-      "Employee number: #{employee["employee_number"]}",
-      "Department / designation: #{[employee["department"], employee["designation"]].compact_blank.join(" / ")}",
-      "Employee country: #{employee["country_code"]}",
-      "Employee email: #{employee["email"]}",
-      "Employee phone: #{employee["phone"]}",
-      "Work location: #{employee["work_location"]}",
-      "Home address: #{[employee["address_line1"], employee["address_line2"], employee["city"], employee["state"], employee["postal_code"]].compact_blank.join(", ")}",
-      "Tax IDs: PF #{employee.dig("salary_profile", "pf_number")} · ESIC #{employee.dig("salary_profile", "esic_number")}",
-      "Period: #{@payslip.period}",
-      "Currency: #{@payslip.currency}",
-      "Payable days: #{item.payable_days} / #{item.period_days}",
-      "LOP days: #{item.lop_days} · Comp-off days: #{item.compoff_days}",
-      "",
-      "Earnings",
-      "  Basic: #{money(trace['basic_minor'])}",
-      "  HRA: #{money(trace['hra_minor'])}",
-      "  Gross: #{money(@payslip.gross_minor)}",
-      "",
-      "Deductions",
-      "  Provident fund: #{money(trace['employee_pf_minor'])}",
-      "  ESIC: #{money(trace['employee_esic_minor'])}",
-      "  Professional tax: #{money(trace['pt_minor'])}",
-      "  TDS: #{money(trace['tds_minor'])}",
-      "  Total deductions: #{money(@payslip.deductions_minor)}",
-      "Employer contributions",
-      "  Provident fund: #{money(trace['employer_pf_minor'])}",
-      "  ESIC: #{money(trace['employer_esic_minor'])}",
-      "",
-      "Net pay: #{money(@payslip.net_minor)}",
-      "Statutory policy ID: #{trace['statutory_policy_id'] || 'Not recorded'}",
-      "Bank: #{employee.dig("salary_profile", "bank_name")} · Account: #{employee.dig("salary_profile", "account_number_masked")} · IFSC: #{employee.dig("salary_profile", "ifsc")}",
-      "Organization contact: #{[organization["phone"], organization["email"], organization["website"]].compact_blank.join(" · ")}",
-      "",
-      "This document is generated from the locked payroll item snapshot.",
-      "Checksum: #{@payslip.checksum || 'pending'}"
-    ].reject(&:blank?)
-
-    build_pdf(lines)
+    pdf = Prawn::Document.new(page_size: "A4", margin: [34, 42, 38, 42], compress: false)
+    draw_header(pdf)
+    draw_employee_details(pdf)
+    draw_payroll_tables(pdf)
+    draw_net_pay(pdf)
+    draw_payment_details(pdf)
+    draw_authorization(pdf)
+    pdf.render
   end
 
   private
 
-  def money(value)
-    format("%.2f", value.to_i / 100.0)
+  def draw_header(pdf)
+    width = pdf.bounds.width
+    top = pdf.cursor
+    pdf.fill_color(PALE_BLUE)
+    pdf.fill_rectangle([0, top], 58, 58)
+    pdf.stroke_color(BLUE)
+    pdf.line_width(1.2)
+    pdf.stroke_rectangle([0, top], 58, 58)
+    initials = @organization["name"].to_s.split.filter_map { |part| part[0] }.first(2).join.upcase
+    pdf.fill_color(BLUE)
+    pdf.draw_text(initials.presence || "CO", at: [10, top - 35], size: 20, style: :bold)
+
+    pdf.bounding_box([70, top], width: width - 70, height: 66) do
+      pdf.fill_color(NAVY)
+      pdf.text fit(@organization["name"], 40), size: 18, style: :bold, align: :right
+      pdf.fill_color(MUTED)
+      pdf.text fit(@organization["legal_name"], 65), size: 8, align: :right if @organization["legal_name"].present?
+      address = organization_address
+      pdf.text fit(address, 75), size: 7, align: :right if address.present?
+      pdf.move_down(2)
+      pdf.fill_color(BLUE)
+      pdf.text "PAYSLIP", size: 17, style: :bold, align: :right
+    end
+    pdf.move_down(10)
+    pdf.stroke_color(RULE)
+    pdf.stroke_horizontal_rule
+    pdf.move_down(13)
+  end
+
+  def draw_employee_details(pdf)
+    details = [
+      ["Month", period_label],
+      ["Employee Name", employee_name],
+      ["Employee ID", @employee["employee_number"]],
+      ["Department", @employee["department"]],
+      ["Designation", @employee["designation"]],
+      [pay_date_label, pay_date.strftime("%d %b %Y")]
+    ]
+    rows = details.map do |label, value|
+      [
+        { content: label, font_style: :bold, text_color: MUTED },
+        { content: ": #{display(value)}", text_color: TEXT }
+      ]
+    end
+    pdf.table(rows, column_widths: [100, 250], cell_style: { size: 8, padding: [2, 3], borders: [] }) do |table|
+      table.columns(0).font_style = :bold
+    end
+
+    pdf.bounding_box([pdf.bounds.width - 92, pdf.cursor + 91], width: 92, height: 87) do
+      pdf.fill_color(MUTED)
+      pdf.text "COUNTRY", size: 7, style: :bold, align: :right
+      pdf.fill_color(NAVY)
+      pdf.text display(@employee["country_code"]), size: 9, style: :bold, align: :right
+      pdf.move_down(4)
+      pdf.fill_color(MUTED)
+      pdf.text "CURRENCY", size: 7, style: :bold, align: :right
+      pdf.fill_color(NAVY)
+      pdf.text @payslip.currency, size: 9, style: :bold, align: :right
+      pdf.move_down(4)
+      pdf.fill_color(MUTED)
+      pdf.text "PAYABLE DAYS", size: 7, style: :bold, align: :right
+      pdf.fill_color(NAVY)
+      pdf.text "#{decimal(@item.payable_days)} / #{@item.period_days}", size: 9, style: :bold, align: :right
+    end
+
+    pdf.move_down(4)
+    pdf.fill_color(MUTED)
+    pdf.text "LOSS OF PAY: #{decimal(@item.lop_days)} days    COMP-OFF: #{decimal(@item.compoff_days)} days", size: 7
+    pdf.move_down(11)
+  end
+
+  def draw_payroll_tables(pdf)
+    earnings = [
+      ["Basic Salary", @trace["basic_minor"]],
+      ["Housing Allowance", @trace["hra_minor"]]
+    ]
+    draw_table(pdf, "EARNINGS", earnings, "Total Earnings", @payslip.gross_minor)
+    deductions = [
+      ["Provident Fund", @trace["employee_pf_minor"]],
+      ["Employee ESIC", @trace["employee_esic_minor"]],
+      ["Professional Tax", @trace["pt_minor"]],
+      ["Income Tax (TDS)", @trace["tds_minor"]]
+    ]
+    draw_table(pdf, "DEDUCTIONS", deductions, "Total Deductions", @payslip.deductions_minor)
+
+    contributions = [
+      ["Employer Provident Fund", @trace["employer_pf_minor"]],
+      ["Employer ESIC", @trace["employer_esic_minor"]]
+    ].reject { |_label, amount| amount.to_i.zero? }
+    return if contributions.empty?
+
+    pdf.move_down(8)
+    pdf.fill_color(BLUE)
+    pdf.text "EMPLOYER CONTRIBUTIONS", size: 8, style: :bold
+    pdf.move_down(3)
+    pdf.table(
+      [["Description", "Amount (#{@payslip.currency})"], *contributions.map { |label, amount| [label, format_money(amount)] }],
+      column_widths: [pdf.bounds.width - 150, 150],
+      cell_style: { size: 8, padding: [5, 6], borders: [:bottom], border_color: RULE }
+    ) do |table|
+      table.row(0).background_color = BLUE
+      table.row(0).text_color = "FFFFFF"
+      table.row(0).font_style = :bold
+      table.row(0).borders = []
+      table.column(1).align = :right
+    end
+  end
+
+  def draw_table(pdf, title, rows, total_label, total_minor)
+    pdf.fill_color(NAVY)
+    pdf.text title, size: 9, style: :bold
+    pdf.move_down(4)
+    data = [
+      ["Description", "Amount (#{@payslip.currency})"],
+      *rows.map { |label, amount| [label, format_money(amount)] },
+      [total_label, format_money(total_minor)]
+    ]
+    pdf.table(data, column_widths: [pdf.bounds.width - 150, 150], cell_style: { size: 8, padding: [5, 6] }) do |table|
+      table.row(0).background_color = BLUE
+      table.row(0).text_color = "FFFFFF"
+      table.row(0).font_style = :bold
+      table.row(0).borders = []
+      table.row(-1).font_style = :bold
+      table.row(-1).text_color = NAVY
+      table.row(-1).borders = [:top]
+      table.row(-1).border_color = BLUE
+      table.column(1).align = :right
+      table.rows(1..-2).borders = [:bottom]
+      table.rows(1..-2).border_color = RULE
+    end
+    pdf.move_down(8)
+  end
+
+  def draw_net_pay(pdf)
+    pdf.move_down(1)
+    pdf.fill_color(NAVY)
+    pdf.fill_rounded_rectangle([0, pdf.cursor], pdf.bounds.width, 43, 4)
+    pdf.fill_color("FFFFFF")
+    pdf.draw_text("NET PAY", at: [12, pdf.cursor - 17], size: 9, style: :bold)
+    pdf.draw_text("Take-home amount for #{period_label}", at: [12, pdf.cursor - 31], size: 7)
+    pdf.text_box(
+      format_money(@payslip.net_minor),
+      at: [pdf.bounds.width - 150, pdf.cursor - 10],
+      width: 138,
+      height: 24,
+      size: 15,
+      style: :bold,
+      align: :right
+    )
+    pdf.move_down(55)
+  end
+
+  def draw_payment_details(pdf)
+    rows = [
+      ["Bank Account", @salary_profile["account_number_masked"].presence || "Not provided"],
+      ["Bank / Branch", [@salary_profile["bank_name"], @salary_profile["branch_name"]].compact_blank.join(" / ")],
+      ["Payment Mode", @salary_profile["salary_account"] ? "Bank Transfer" : "Not configured"],
+      ["IFSC / Routing", @salary_profile["ifsc"]],
+      ["PF / ESIC IDs", ["PF #{@salary_profile["pf_number"]}", "ESIC #{@salary_profile["esic_number"]}"].reject { |value| value.end_with?(" ") }.join("  |  ")]
+    ]
+    pdf.fill_color(NAVY)
+    pdf.text "PAYMENT DETAILS", size: 8, style: :bold
+    pdf.move_down(4)
+    pdf.table(rows.map { |label, value| [{ content: label, font_style: :bold, text_color: MUTED }, ": #{display(value)}"] },
+              column_widths: [100, pdf.bounds.width - 100],
+              cell_style: { size: 7, padding: [2, 3], borders: [] })
+  end
+
+  def draw_authorization(pdf)
+    pdf.move_down(28)
+    pdf.bounding_box([pdf.bounds.width - 190, pdf.cursor], width: 190, height: 52) do
+      pdf.fill_color(MUTED)
+      pdf.text "AUTHORIZED BY", size: 7, style: :bold, align: :right
+      pdf.fill_color(NAVY)
+      pdf.text display(@item.payroll_run.approved_by&.name.presence || "Approved payroll run"), size: 8, style: :bold, align: :right
+      pdf.fill_color(MUTED)
+      pdf.text "Authorized electronically", size: 7, align: :right
+      pdf.move_down(3)
+      pdf.stroke_color(RULE)
+      pdf.stroke_horizontal_rule
+    end
+
+    pdf.move_down(5)
+    pdf.stroke_color(RULE)
+    pdf.stroke_horizontal_rule
+    pdf.move_down(5)
+    pdf.fill_color(MUTED)
+    pdf.text fit(organization_contact, 120), size: 6 if organization_contact.present?
+    pdf.text "Generated from the locked payroll record.", size: 6
+  end
+
+  def period_label
+    Date.strptime(@payslip.period, "%Y-%m").strftime("%B %Y")
+  end
+
+  def pay_date
+    paid_batch = @item.payroll_run.payment_batches.find(&:paid?)
+    paid_batch&.paid_at&.to_date || Date.strptime(@payslip.period, "%Y-%m").end_of_month
+  end
+
+  def pay_date_label
+    @item.payroll_run.payment_batches.any?(&:paid?) ? "Pay Date" : "Scheduled Pay Date"
+  end
+
+  def organization_address
+    [@organization["address_line1"], @organization["address_line2"], @organization["city"], @organization["state"], @organization["postal_code"]].compact_blank.join(", ")
+  end
+
+  def organization_contact
+    [@organization["phone"], @organization["email"], @organization["website"]].compact_blank.join("  |  ")
+  end
+
+  def employee_name
+    [@employee["first_name"], @employee["last_name"]].compact_blank.join(" ")
+  end
+
+  def decimal(value)
+    number = value.to_d
+    number.frac.zero? ? number.to_i.to_s : number.to_s("F")
+  end
+
+  def format_money(value)
+    minor_units = value.to_i
+    whole_units = minor_units.abs / 100
+    cents = minor_units.abs % 100
+    grouped_units = whole_units.to_s.reverse.scan(/.{1,3}/).join(",").reverse
+    amount = "#{minor_units.negative? ? "-" : ""}#{grouped_units}.#{format("%02d", cents)}"
+    "#{@payslip.currency} #{amount}"
+  end
+
+  def fit(value, max_length)
+    text = value.to_s.squish
+    return text if text.length <= max_length
+
+    "#{text.first(max_length - 3)}..."
+  end
+
+  def display(value)
+    I18n.transliterate(value.to_s).presence || "-"
   end
 
   def parse_trace(raw)
-    return {} if raw.blank?
-    JSON.parse(raw)
+    raw.blank? ? {} : JSON.parse(raw)
   rescue JSON::ParserError
     {}
   end
 
   def snapshot(raw, fallback)
-    return fallback if raw.blank?
-
-    JSON.parse(raw)
+    (raw.blank? ? fallback : JSON.parse(raw)).deep_stringify_keys
   rescue JSON::ParserError
-    fallback
-  end
-
-  def build_pdf(lines)
-    content_stream = + "BT\n/F1 12 Tf\n50 750 Td\n14 TL\n"
-    lines.each_with_index do |line, index|
-      content_stream << "T*\n" if index.positive?
-      content_stream << "(#{pdf_escape(line)}) Tj\n"
-    end
-    content_stream << "ET\n"
-
-    objects = []
-    objects << "<< /Type /Catalog /Pages 2 0 R >>"
-    objects << "<< /Type /Pages /Kids [3 0 R] /Count 1 >>"
-    objects << "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 #{PAGE_WIDTH} #{PAGE_HEIGHT}] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>"
-    objects << "<< /Length #{content_stream.bytesize} >>\nstream\n#{content_stream}endstream"
-    objects << "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"
-
-    io = + "%PDF-1.4\n"
-    offsets = [0]
-    objects.each_with_index do |object, index|
-      offsets << io.bytesize
-      io << "#{index + 1} 0 obj\n#{object}\nendobj\n"
-    end
-    xref_pos = io.bytesize
-    io << "xref\n0 #{objects.length + 1}\n"
-    io << "0000000000 65535 f \n"
-    offsets[1..].each { |offset| io << format("%010d 00000 n \n", offset) }
-    io << "trailer << /Size #{objects.length + 1} /Root 1 0 R >>\nstartxref\n#{xref_pos}\n%%EOF\n"
-    io
-  end
-
-  def pdf_escape(text)
-    text.to_s.encode("ASCII", invalid: :replace, undef: :replace, replace: "?").gsub("\\", "\\\\").gsub("(", "\\(").gsub(")", "\\)")
+    fallback.deep_stringify_keys
   end
 end

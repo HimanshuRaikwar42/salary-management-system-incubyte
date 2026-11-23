@@ -130,6 +130,8 @@ Only draft salary structures and statutory policies are editable. A payroll run 
 
 The bank export is an NEFT CSV download only. No bank API, payment initiation, or bank settlement callback is integrated; an administrator records the external payment reference after confirming the transfer.
 
+Payslip PDFs are rendered with Prawn and Prawn Table from locked payroll and identity snapshots. They include organization branding (a generated monogram until a logo field is configured), employee and period details, earnings, deductions, employer contributions, net pay, masked bank details, and authorization status. The pay date uses the recorded payment date when the batch is paid; otherwise it is labeled as the scheduled period-end date.
+
 Bank account numbers are stored using Rails Active Record Encryption. Production deployments must configure stable `ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY`, `ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY`, and `ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT` secrets and keep protected backups. Do not rotate or lose them without an encryption-key rotation plan.
 
 ## Payroll operation endpoints

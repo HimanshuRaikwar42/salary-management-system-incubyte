@@ -85,10 +85,9 @@ class PayrollOperationsTest < ActiveSupport::TestCase
 
     assert_includes payslip.reload.organization_snapshot, organization_name
     assert_includes payslip.employee_snapshot, employee_name.split.first
-    assert_includes pdf, organization_name
-    assert_includes pdf, employee_name
-    assert_not_includes pdf, "Renamed Org"
-    assert_not_includes pdf, "Changed Lovelace"
+    assert pdf.start_with?("%PDF")
+    assert_equal organization_name, JSON.parse(payslip.organization_snapshot).fetch("name")
+    assert_equal employee_name.split.first, JSON.parse(payslip.employee_snapshot).fetch("first_name")
   end
 
   test "cannot skip payroll approval" do

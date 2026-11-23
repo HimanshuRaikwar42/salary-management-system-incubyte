@@ -40,6 +40,8 @@ class PayslipGenerationService
         esic_number: employee.salary_profile&.esic_number,
         account_name: employee.salary_profile&.account_name,
         bank_name: employee.salary_profile&.bank_name,
+        branch_name: employee.salary_profile&.branch_name,
+        salary_account: employee.salary_profile&.salary_account,
         account_number_masked: mask_account_number(employee.salary_profile&.encrypted_account_number),
         ifsc: employee.salary_profile&.ifsc
       }.compact
