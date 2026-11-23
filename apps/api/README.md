@@ -88,9 +88,41 @@ curl -X POST http://localhost:3000/api/v1/login \
 
 Send the returned token as `Authorization: Bearer TOKEN` to protected endpoints. Set `DEVISE_JWT_SECRET_KEY` in production.
 
-Super Admins create and archive organizations and provision their Admin, HR, and employee accounts. Organization Admins can provision HR and employee accounts in their own organization. Employee accounts must be linked to one active employee in the same organization. Admins and HR can create, update, and separate employees, but only Admins can verify bank profiles. Any change to verified bank details resets the profile to onboarding.
+## Role-based access
 
-Payroll preparation and attendance imports are HR-or-higher operations. Employees can submit monthly attendance only for their own linked employee record; HR/Admin approval is required before those facts affect payroll. Rejections require a reason, and employees can correct and resubmit rejected submissions. Pending/rejected submissions create payroll exceptions until resolved. Trusted HRIS attendance imports remain approved facts. Salary structures are created and edited by HR-or-higher but require an administrator to approve. Payroll approval/locking, statutory policy configuration, payment batches, bank export, settlement recording, and audit-event access require an administrator. A payroll submitter cannot approve the same run.
+All protected endpoints require a valid Devise JWT bearer token. Authorization and organization scoping are enforced by the Rails API. Super Admin can access any organization; Admin and HR are scoped to their own organization. Employee accounts are linked to one employee profile and are restricted to their own attendance self-service.
+
+| Capability | Super Admin | Admin | HR | Employee |
+|---|---|---|---|---|
+| Organization list/detail | All organizations | Own organization | Own organization | Own organization context |
+| Create/update/archive organizations | Yes | No | No | No |
+| View user accounts | All accounts | Own organization accounts | No | No |
+| Create/update/deactivate user accounts | All non-Super-Admin accounts | Own HR/Employee accounts | No | No |
+| Provision Admin | Yes | No | No | No |
+| Provision HR/Employee | Any active organization | Own organization | No | No |
+| Employee profile CRUD/separation | All organizations | Own organization | Own organization | No |
+| Verify payroll bank profile | Yes | Yes | No | No |
+| Salary structure read/create/edit | All organizations | Own organization | Own organization | No |
+| Approve salary structures | Yes | Yes | No | No |
+| Attendance list/import | All organizations | Own organization | Own organization | Own attendance only |
+| Submit attendance | No | No | No | Own linked employee only |
+| Approve/reject attendance | Yes | Yes | Yes | No |
+| Payroll view/prepare/recalculate/submit | All organizations | Own organization | Own organization | No |
+| Approve/lock payroll | Yes | Yes | No | No |
+| Payslip read/PDF | All organizations | Own organization | Own organization | No |
+| Payment-batch read | All organizations | Own organization | Own organization | No |
+| Create/export/mark payment batch paid | Yes | Yes | No | No |
+| Statutory policy read | All organizations | Own organization | Own organization | No |
+| Create/edit/activate statutory policy | Yes | Yes | No | No |
+| Audit event read | All organizations | Own organization | No | No |
+
+Super Admins provision organization Admin, HR, and Employee accounts. Admins can provision HR and Employee accounts only in their organization; an Employee account must reference an active employee in that same organization. Admins can manage HR/Employee users, but not other Admin or Super Admin accounts. HR and Employee roles cannot manage user accounts.
+
+Admins and HR can create, update, and separate employees; only Admin and Super Admin can verify bank profiles. Any change to verified bank details resets the profile to onboarding.
+
+HR, Admin, and Super Admin can prepare/recalculate/submit payroll, import attendance, view payslips, and view payment batches. Only Admin and Super Admin can approve/lock payroll, approve salary structures, configure statutory policies, create/export/mark payment batches paid, and view audit events. HR can review attendance submissions, but cannot approve payroll or bank profiles. A payroll submitter cannot approve the same run.
+
+Employees can read only their own attendance and submit their own monthly attendance. The API ignores caller-supplied employee or organization identifiers and derives both from the authenticated employee account. HR, Admin, or Super Admin approval is required before self-submitted attendance is used in payroll. Rejections require a reason, and rejected records can be corrected and resubmitted. Approved records cannot be edited by employees. Trusted attendance imports are approved at import. Pending/rejected attendance creates a payroll exception until the record is approved or otherwise replaced and payroll is recalculated. Employee submissions for future periods are rejected.
 
 Statutory policies are selected by each employee's payroll country (falling back to the organization country) and run period. Multiple countries may each have active policies for an organization; overlapping effective dates for the same country are rejected. Payroll generates an exception when no active policy applies rather than applying a rate from another country.
 
@@ -132,6 +164,8 @@ POST /api/v1/payment_batches
 GET  /api/v1/payment_batches/:id/export
 POST /api/v1/payment_batches/:id/pay
 ```
+
+`POST /api/v1/attendance_records` accepts employee-submitted `period` (`YYYY-MM`), `present_days`, `lop_days`, and optional `compoff_days`. The authenticated Employee account determines the employee and organization. `POST /api/v1/attendance_records/:id/reject` requires a `review_notes` reason.
 
 ## Production
 

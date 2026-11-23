@@ -134,12 +134,44 @@ curl -X DELETE http://localhost:3000/api/v1/logout \
 
 ### Role permissions
 
-- **Super Admin:** create/update/archive organizations, provision organization Admin, HR, and employee accounts, access all organizations, and perform all operations including audit review.
-- **Admin:** manage employees and their organization’s HR/employee accounts, verify payroll bank profiles, review attendance submissions, configure country policies, approve and lock payroll, generate bank files, record settlement, and view the organization audit trail.
-- **HR:** create/update/separate employees, import attendance, prepare/recalculate payroll, create/edit pending salary structures, and submit payroll for approval. HR cannot provision accounts, verify bank profiles, view the audit trail, or perform administrator-only actions.
-- **Employee:** view only their own attendance records and submit monthly attendance for HR/Admin review. Employee accounts are linked to one employee profile; they cannot access other payroll or organization records.
+Every protected API request requires a valid Devise JWT bearer token. Access is enforced by the Rails API, not just by hiding frontend navigation. Non-Super-Admin accounts are scoped to their assigned organization; an Employee account is additionally linked to exactly one employee profile.
 
-Organizations are archived rather than deleted, user accounts are deactivated rather than removed, and employees are separated rather than physically deleted. These actions preserve payroll and audit history. Deactivated users and users assigned to inactive organizations cannot authenticate or continue using an old token.
+| Capability | Super Admin | Admin | HR | Employee |
+|---|---:|---:|---:|---:|
+| View organizations | All organizations | Own organization | Own organization | Own organization context |
+| Create, edit, or archive organizations | Yes | No | No | No |
+| View user accounts | All accounts | Own organization accounts | No | No |
+| Create/update/deactivate user accounts | All non-Super-Admin accounts | Own organization HR/Employee accounts | No | No |
+| Provision an organization Admin | Yes | No | No | No |
+| Provision HR or Employee accounts | Any active organization | Own organization | No | No |
+| Create, view, edit, and separate employee profiles | All organizations | Own organization | Own organization | No |
+| Verify employee bank/payroll profiles | Yes | Yes | No | No |
+| View, create, and edit salary structures | All organizations | Own organization | Own organization | No |
+| Approve salary structures | Yes | Yes | No | No |
+| View and import attendance | All organizations | Own organization | Own organization | Own submissions only |
+| Submit monthly attendance | No | No | No | Own linked employee only |
+| Approve or reject attendance submissions | Yes | Yes | Yes | No |
+| View and prepare/recalculate/submit payroll runs | All organizations | Own organization | Own organization | No |
+| Approve and lock payroll runs | Yes | Yes | No | No |
+| View payslips | All organizations | Own organization | Own organization | No |
+| View payment batches | All organizations | Own organization | Own organization | No |
+| Create payment batches, export bank files, mark paid | Yes | Yes | No | No |
+| View statutory policies | All organizations | Own organization | Own organization | No |
+| Create, edit, or activate statutory policies | Yes | Yes | No | No |
+| View audit events | All organizations | Own organization | No | No |
+
+#### Role details
+
+- **Super Admin:** platform-level access. Creates, edits, and archives organizations; views data across organizations; provisions Admin, HR, and Employee accounts; and can perform organization-level HR/Admin workflows, review audit events, configure country policies, and operate payroll and payment batches. Super Admin accounts are not provisioned through the user-management screen.
+- **Admin:** manages payroll for their own organization. Can create/update/separate employees, verify payroll bank profiles, approve salary structures, create and activate statutory policies, review attendance submissions, approve and lock payroll, create/export/settle payment batches, view audit events, and manage HR/Employee accounts for their organization. Cannot create an organization or provision another Admin.
+- **HR:** runs day-to-day payroll preparation for their own organization. Can view and manage employee profiles, view/create/edit pending salary structures, view and import attendance, approve/reject employee-submitted attendance, view statutory policies, prepare/recalculate/submit payroll, and view payslips and payment-batch details. Cannot manage accounts, verify bank profiles, approve salary structures or payroll, change statutory policies, create/export/settle payment batches, or view audit events.
+- **Employee:** has self-service access only. Can view their own attendance submissions and submit monthly present, loss-of-pay, and comp-off day totals for their linked employee profile. Cannot choose an employee or organization in the submission; organization, employee, and country are taken from the authenticated account and employee profile. Cannot view employee directories, salary structures, payroll runs, payslips, payment information, statutory policies, imports, or audit events.
+
+**Employee account setup:** An Admin or Super Admin creates an Employee account from **User access**, selects an active employee in the same organization, and sets the initial password. The account email can be set to match the employee's work email. No Employee demo account is seeded by default. Employee accounts can be managed/deactivated by an Admin within that organization or by a Super Admin. HR cannot create or manage user accounts.
+
+**Attendance approval and payroll:** Employee attendance submissions are pending until an HR, Admin, or Super Admin approves them. Rejections require a reason; the employee can correct and resubmit rejected attendance. Approved records cannot be changed by the employee. HRIS/imported attendance is recorded as approved. Pending or rejected attendance causes a payroll exception for that employee; resolve or approve the attendance and recalculate payroll before submitting the run. The payroll calculation matches the employee's country to an effective policy configured for that organization and period; it does not borrow another country's rates.
+
+Organizations are archived rather than deleted, user accounts are deactivated rather than removed, and employees are separated rather than physically deleted. These actions preserve payroll and audit history. Deactivated users and users assigned to inactive organizations cannot authenticate or continue using an old token. Employee attendance submission also requires that the linked employee remains active.
 
 Set `DEVISE_JWT_SECRET_KEY` in production to a strong secret that is separate from the Rails secret key.
 Bank account numbers are encrypted with Rails Active Record Encryption. Configure stable production-only values for `ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY`, `ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY`, and `ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT` in the deployment secret manager. Back them up securely and do not rotate them without an encryption-key rotation plan; loss of these keys makes encrypted bank data unreadable.
@@ -150,7 +182,7 @@ Bank account numbers are encrypted with Rails Active Record Encryption. Configur
 2. HR creates an employee profile with the payroll country, employment information, tax eligibility, and bank information. Bank details stay unverified until an Admin verifies them. Updating verified bank details returns the profile to onboarding.
 3. HR creates an effective-dated salary structure. It stays pending until an administrator approves it; approved structures replace overlapping active structures without editing locked payroll snapshots.
 4. An administrator creates and activates effective-dated statutory policies per country. The same organization can have active policies for multiple countries; only overlapping effective dates for the same country are blocked. Payroll uses the employee's payroll country, falling back to the organization's country. If no active policy applies for that country and month, the employee's payroll item is held as an exception rather than silently using another country's rate.
-5. Employees can submit their monthly present, loss-of-pay, and comp-off day totals from their self-service attendance page. HR/Admin must approve submissions before they affect payroll; rejections require a reason and can be resubmitted. HR can also import attendance/leave records from a trusted source, which are treated as approved facts. Employee submissions are scoped to the logged-in employee and cannot be made for another employee.
+5. Employees can submit their monthly present, loss-of-pay, and comp-off day totals from their self-service attendance page. HR, Admin, or Super Admin must approve submissions before they affect payroll; rejections require a reason and can be resubmitted. HR, Admin, and Super Admin can also import attendance/leave records from a trusted source, which are treated as approved facts. Employee submissions are scoped to the logged-in employee and cannot be made for another employee.
 6. HR prepares a regular, correction, or final-settlement run. Pending or rejected attendance creates a payroll exception until reviewed; once approved, salary components are prorated in integer minor currency units and country-specific statutory policies are matched using the employee's country within the selected organization.
 7. HR resolves missing-data exceptions (for example, by creating and getting a salary structure approved, configuring a country policy, or correcting attendance), then recalculates the exception run and submits a clean draft.
 8. An administrator approves and locks the submitted run. Locking freezes payroll calculations, employee/company identity details, and generates downloadable detailed payslip PDFs. Employee, salary structure, payroll run, and payslip detail pages expose the connected records and history.
