@@ -66,6 +66,8 @@ RAILS_ENV=test bin/rails db:schema:load
 bin/rails test
 ```
 
+The API tests cover login/roles, organization-scoped employee pagination, payroll lifecycle and exception recalculation, attendance imports, statutory policy activation, payslip PDFs, bank export, and payment settlement.
+
 ## Development configuration
 
 The React frontend origin is allowed through CORS:
@@ -86,6 +88,37 @@ curl -X POST http://localhost:3000/api/v1/login \
 
 Send the returned token as `Authorization: Bearer TOKEN` to protected endpoints. Set `DEVISE_JWT_SECRET_KEY` in production.
 
+Payroll preparation and attendance imports are HR-or-higher operations. Salary structures are created and edited by HR-or-higher but require an administrator to approve. Payroll approval/locking, statutory policy configuration, payment batches, bank export, and settlement recording require an administrator. A payroll submitter cannot approve the same run.
+
+Only draft salary structures and statutory policies are editable. A payroll run with exceptions must be recalculated after fixing source data before it can be submitted. Locking a run generates immutable payslip snapshots. One payment batch is allowed per locked run; settlement recording requires at least one payable item and no missing bank details.
+
+The bank export is an NEFT CSV download only. No bank API, payment initiation, or bank settlement callback is integrated; an administrator records the external payment reference after confirming the transfer.
+
+Bank account numbers are stored using Rails Active Record Encryption. Production deployments must configure stable `ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY`, `ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY`, and `ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT` secrets and keep protected backups. Do not rotate or lose them without an encryption-key rotation plan.
+
+## Payroll operation endpoints
+
+```text
+POST /api/v1/payroll_runs
+POST /api/v1/payroll_runs/:id/recalculate
+POST /api/v1/payroll_runs/:id/submit
+POST /api/v1/payroll_runs/:id/approve
+POST /api/v1/payroll_runs/:id/lock
+GET  /api/v1/payroll_runs/:id?page=1&per_page=25
+
+POST /api/v1/salary_structures
+PATCH /api/v1/salary_structures/:id
+POST /api/v1/salary_structures/:id/approve
+
+POST /api/v1/attendance_imports
+GET  /api/v1/attendance_records
+GET  /api/v1/audit_events?event_action=payroll_run.locked
+
+POST /api/v1/payment_batches
+GET  /api/v1/payment_batches/:id/export
+POST /api/v1/payment_batches/:id/pay
+```
+
 ## Production
 
 Set:
@@ -94,6 +127,9 @@ Set:
 DATABASE_URL=postgresql://USER:PASSWORD@HOST:5432/DATABASE
 FRONTEND_ORIGIN=https://your-frontend.example
 RAILS_MASTER_KEY=your-rails-master-key
+ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY=deployment-secret
+ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY=deployment-secret
+ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT=deployment-secret
 ```
 
 Prepare and run:
