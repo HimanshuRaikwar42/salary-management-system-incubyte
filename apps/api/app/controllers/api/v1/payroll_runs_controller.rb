@@ -2,7 +2,7 @@ module Api
   module V1
     class PayrollRunsController < ApplicationController
       before_action :authenticate_api_user!
-      before_action :require_hr!, only: [:create, :recalculate, :submit]
+      before_action :require_hr!
       before_action :require_admin!, only: [:approve, :lock]
 
       def index

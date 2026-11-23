@@ -2,7 +2,7 @@ module Api
   module V1
     class AttendanceImportsController < ApplicationController
       before_action :authenticate_api_user!
-      before_action :require_hr!, only: [:create]
+      before_action :require_hr!
 
       def index
         imports = AttendanceImport.where(organization_id: organization_scope_id).order(created_at: :desc)
@@ -66,14 +66,21 @@ module Api
       def attendance_json(item)
         {
           id: item.id,
+          employee_id: item.employee_id,
           employee_name: item.employee.name,
           employee_number: item.employee.employee_number,
+          employee_country_code: item.employee.country_code,
           period: item.period,
           present_days: item.present_days,
           lop_days: item.lop_days,
           compoff_days: item.compoff_days,
           source: item.source,
-          external_id: item.external_id
+          external_id: item.external_id,
+          status: item.status,
+          submitted_by: item.submitted_by&.email,
+          reviewed_by: item.reviewed_by&.email,
+          reviewed_at: item.reviewed_at,
+          review_notes: item.review_notes
         }
       end
     end

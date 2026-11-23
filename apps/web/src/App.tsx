@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { api } from './lib/api'
 import { AuthProvider, useAuth } from './lib/auth'
 import { AppShell } from './components/AppShell'
@@ -24,7 +24,8 @@ import type { Organization } from './types'
 import './App.css'
 
 function AuthenticatedApp() {
-  const { token } = useAuth()
+  const { token, user } = useAuth()
+  const location = useLocation()
   const [organizations, setOrganizations] = useState<Organization[]>([])
   const [selected, setSelected] = useState<number | null>(null)
   const [organizationError, setOrganizationError] = useState<string | null>(null)
@@ -43,6 +44,10 @@ function AuthenticatedApp() {
 
   const organization = organizations.find((item) => item.id === selected)
   const currency = organization?.default_currency || 'USD'
+
+  if (user?.role === 'employee' && location.pathname !== '/attendance') {
+    return <Navigate to="/attendance" replace />
+  }
 
   return (
     <>
@@ -64,7 +69,7 @@ function AuthenticatedApp() {
         <Route path="/payslips/:id" element={<PayslipDetailPage />} />
         <Route path="/payments" element={<PaymentsPage organizationId={selected} />} />
         <Route path="/statutory-policies" element={<StatutoryPoliciesPage organizationId={selected} organizationCountry={organization?.country_code || ''} />} />
-        <Route path="/attendance" element={<AttendancePage organizationId={selected} />} />
+        <Route path="/attendance" element={<AttendancePage organizationId={selected} organizationName={organization?.name} />} />
         <Route path="/audit" element={<AuditEventsPage organizationId={selected} />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

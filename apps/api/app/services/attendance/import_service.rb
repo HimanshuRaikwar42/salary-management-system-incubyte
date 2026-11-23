@@ -85,7 +85,12 @@ module Attendance
             lop_days: lop_days,
             compoff_days: compoff_days,
             source: @source,
-            external_id: attrs[:external_id]
+            external_id: attrs[:external_id],
+            status: :approved,
+            submitted_by: nil,
+            reviewed_by: nil,
+            reviewed_at: nil,
+            review_notes: nil
           )
           record.save!
         end

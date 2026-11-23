@@ -13,7 +13,7 @@ const links = [
   { to: '/payslips', label: 'Payslips', roles: ['hr', 'admin', 'super_admin'] },
   { to: '/payments', label: 'Payments', roles: ['hr', 'admin', 'super_admin'] },
   { to: '/statutory-policies', label: 'Statutory policy', roles: ['hr', 'admin', 'super_admin'] },
-  { to: '/attendance', label: 'Attendance', roles: ['hr', 'admin', 'super_admin'] },
+  { to: '/attendance', label: 'Attendance', roles: ['hr', 'admin', 'super_admin', 'employee'] },
   { to: '/audit', label: 'Audit trail', roles: ['admin', 'super_admin'] },
 ]
 
@@ -35,7 +35,9 @@ export function AppShell({
     ? 'Super Admin workspace'
     : user?.role === 'admin'
       ? 'Admin workspace'
-      : 'HR workspace'
+      : user?.role === 'employee'
+        ? 'Employee workspace'
+        : 'HR workspace'
 
   return (
     <main className={`app-shell${menuOpen ? ' nav-open' : ''}`}>

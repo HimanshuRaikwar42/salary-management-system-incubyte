@@ -2,6 +2,7 @@ module Api
   module V1
     class StatutoryPoliciesController < ApplicationController
       before_action :authenticate_api_user!
+      before_action :require_hr!
       before_action :require_admin!, only: [:create, :update, :activate]
 
       def index

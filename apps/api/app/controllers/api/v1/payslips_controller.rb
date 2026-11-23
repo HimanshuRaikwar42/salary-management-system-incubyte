@@ -2,6 +2,7 @@ module Api
   module V1
     class PayslipsController < ApplicationController
       before_action :authenticate_api_user!
+      before_action :require_hr!
 
       def index
         scope = Payslip.includes(:employee, :payroll_item).where(organization_id: organization_scope_id).order(created_at: :desc)

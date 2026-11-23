@@ -83,6 +83,30 @@ class Api::V1::AdministrationTest < ActionDispatch::IntegrationTest
     assert_response :forbidden
   end
 
+  test "organization admins can provision an employee login linked to an active employee" do
+    employee = Employee.create!(
+      organization: @organization,
+      employee_number: "EMP-SELF-01",
+      first_name: "Sam",
+      last_name: "Employee",
+      email: "sam.employee@example.com",
+      country_code: "IN",
+      employment_status: :active
+    )
+
+    post "/api/v1/users", params: {
+      organization_id: @organization.id,
+      employee_id: employee.id,
+      email: employee.email,
+      role: "employee",
+      password: "SecurePass123!"
+    }, headers: login(@admin), as: :json
+
+    assert_response :created
+    assert_equal "employee", response.parsed_body.fetch("role")
+    assert_equal employee.id, response.parsed_body.fetch("employee_id")
+  end
+
   test "HR can create and update employees and view payroll-ready employee details" do
     headers = login(@hr)
     post "/api/v1/employees", params: {

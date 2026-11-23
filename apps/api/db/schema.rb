@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_23_160000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_23_170000) do
   create_table "attendance_imports", force: :cascade do |t|
     t.integer "organization_id", null: false
     t.string "period", null: false
@@ -38,9 +38,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_23_160000) do
     t.string "external_id"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.integer "status", default: 1, null: false
+    t.integer "submitted_by_id"
+    t.integer "reviewed_by_id"
+    t.datetime "reviewed_at"
+    t.text "review_notes"
     t.index ["attendance_import_id"], name: "index_attendance_records_on_attendance_import_id"
     t.index ["employee_id", "period"], name: "index_attendance_records_on_employee_id_and_period", unique: true
     t.index ["employee_id"], name: "index_attendance_records_on_employee_id"
+    t.index ["organization_id", "period", "status"], name: "index_attendance_records_for_review"
     t.index ["organization_id"], name: "index_attendance_records_on_organization_id"
   end
 

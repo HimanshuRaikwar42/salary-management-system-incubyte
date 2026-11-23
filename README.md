@@ -134,9 +134,10 @@ curl -X DELETE http://localhost:3000/api/v1/logout \
 
 ### Role permissions
 
-- **Super Admin:** create/update/archive organizations, provision organization Admin and HR accounts, access all organizations, and perform all operations including audit review.
-- **Admin:** manage employees and their organization’s HR accounts, verify payroll bank profiles, configure country policies, approve and lock payroll, generate bank files, record settlement, and view the organization audit trail.
+- **Super Admin:** create/update/archive organizations, provision organization Admin, HR, and employee accounts, access all organizations, and perform all operations including audit review.
+- **Admin:** manage employees and their organization’s HR/employee accounts, verify payroll bank profiles, review attendance submissions, configure country policies, approve and lock payroll, generate bank files, record settlement, and view the organization audit trail.
 - **HR:** create/update/separate employees, import attendance, prepare/recalculate payroll, create/edit pending salary structures, and submit payroll for approval. HR cannot provision accounts, verify bank profiles, view the audit trail, or perform administrator-only actions.
+- **Employee:** view only their own attendance records and submit monthly attendance for HR/Admin review. Employee accounts are linked to one employee profile; they cannot access other payroll or organization records.
 
 Organizations are archived rather than deleted, user accounts are deactivated rather than removed, and employees are separated rather than physically deleted. These actions preserve payroll and audit history. Deactivated users and users assigned to inactive organizations cannot authenticate or continue using an old token.
 
@@ -145,12 +146,12 @@ Bank account numbers are encrypted with Rails Active Record Encryption. Configur
 
 ## Payroll workflows
 
-1. A Super Admin creates an organization with its legal name, country, currency, and optional address/contact details, then provisions its Admin and HR accounts. An Admin can provision HR accounts within their own organization.
+1. A Super Admin creates an organization with its legal name, country, currency, and optional address/contact details, then provisions its Admin and HR accounts. An Admin can provision HR and employee accounts within their own organization, linking each employee login to one active employee profile.
 2. HR creates an employee profile with the payroll country, employment information, tax eligibility, and bank information. Bank details stay unverified until an Admin verifies them. Updating verified bank details returns the profile to onboarding.
 3. HR creates an effective-dated salary structure. It stays pending until an administrator approves it; approved structures replace overlapping active structures without editing locked payroll snapshots.
 4. An administrator creates and activates effective-dated statutory policies per country. The same organization can have active policies for multiple countries; only overlapping effective dates for the same country are blocked. Payroll uses the employee's payroll country, falling back to the organization's country. If no active policy applies for that country and month, the employee's payroll item is held as an exception rather than silently using another country's rate.
-5. HR imports attendance/leave records for a month. Invalid or cross-organization employee rows are rejected and summarized in the import history.
-6. HR prepares a regular, correction, or final-settlement run. Salary components are prorated in integer minor currency units, and the run captures attendance and country-specific statutory calculation details.
+5. Employees can submit their monthly present, loss-of-pay, and comp-off day totals from their self-service attendance page. HR/Admin must approve submissions before they affect payroll; rejections require a reason and can be resubmitted. HR can also import attendance/leave records from a trusted source, which are treated as approved facts. Employee submissions are scoped to the logged-in employee and cannot be made for another employee.
+6. HR prepares a regular, correction, or final-settlement run. Pending or rejected attendance creates a payroll exception until reviewed; once approved, salary components are prorated in integer minor currency units and country-specific statutory policies are matched using the employee's country within the selected organization.
 7. HR resolves missing-data exceptions (for example, by creating and getting a salary structure approved, configuring a country policy, or correcting attendance), then recalculates the exception run and submits a clean draft.
 8. An administrator approves and locks the submitted run. Locking freezes payroll calculations, employee/company identity details, and generates downloadable detailed payslip PDFs. Employee, salary structure, payroll run, and payslip detail pages expose the connected records and history.
 9. An administrator creates one payment batch per locked payroll run, reviews payable/missing-bank rows, exports the supported NEFT CSV, and records the settlement reference after confirming the payment externally.
@@ -171,6 +172,9 @@ Money entered in salary and statutory forms uses the organization's selected cur
 - `GET /api/v1/employees/:id`
 - `POST /api/v1/employees`, `PATCH/DELETE /api/v1/employees/:id` — create/update/separate employee
 - `POST /api/v1/employees/:id/verify_payroll_profile` — Admin bank-profile verification
+- `GET/POST /api/v1/attendance_records` — HR attendance list / linked employee monthly self-submission
+- `POST /api/v1/attendance_records/:id/approve` — HR/Admin attendance approval
+- `POST /api/v1/attendance_records/:id/reject` — HR/Admin rejection (requires `review_notes`)
 - `GET /api/v1/payroll_runs?organization_id=:id`
 - `POST /api/v1/payroll_runs`
 - `GET /api/v1/payroll_runs/:id?page=:page&per_page=:size`
@@ -245,8 +249,8 @@ npm run build
 Implemented and testable:
 
 - Devise JWT login/logout and role-based access
-- Super Admin, Admin, and HR roles
-- Super Admin organization setup and user provisioning, with organization-scoped Admin/HR accounts
+- Super Admin, Admin, HR, and employee roles
+- Super Admin organization setup and user provisioning, with organization-scoped Admin/HR accounts and employee-linked self-service accounts
 - Organization-scoped employee CRUD, payroll profile verification, employee detail history, and non-destructive separation
 - 10,000-employee seeding
 - Effective-dated salary structures with pending/approve workflow
@@ -256,7 +260,7 @@ Implemented and testable:
 - Effective-dated, country-specific statutory policy configuration (PF/ESIC/PT/TDS), automatically selected by employee payroll country; missing policies create payroll exceptions
 - Searchable employee salary management with pending structure edits and administrative approval
 - Auditable payroll, salary, statutory, attendance, payslip download, export, and payment actions
-- Validated attendance/leave imports used in monthly payroll calculations
+- Validated attendance imports and employee-submitted, HR-approved monthly attendance used in country-specific payroll calculations
 - React workspace for HR, payroll, payments, statutory policy, attendance, and audit
 
 Use `http://localhost:5173` or `http://127.0.0.1:5173` for local frontend testing.

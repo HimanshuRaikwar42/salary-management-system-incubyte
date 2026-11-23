@@ -49,6 +49,12 @@ class ApplicationController < ActionController::API
     render json: { error: { code: "forbidden", message: "HR or higher access required" } }, status: :forbidden
   end
 
+  def require_employee!
+    return if current_user.employee? && current_user.employee&.active?
+
+    render json: { error: { code: "forbidden", message: "An active employee account is required" } }, status: :forbidden
+  end
+
   def require_admin!
     return if current_user.admin? || current_user.super_admin?
 

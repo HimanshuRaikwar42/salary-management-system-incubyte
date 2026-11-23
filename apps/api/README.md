@@ -88,9 +88,9 @@ curl -X POST http://localhost:3000/api/v1/login \
 
 Send the returned token as `Authorization: Bearer TOKEN` to protected endpoints. Set `DEVISE_JWT_SECRET_KEY` in production.
 
-Super Admins create and archive organizations and provision their Admin/HR accounts. Organization Admins can provision HR accounts in their own organization. Admins and HR can create, update, and separate employees, but only Admins can verify bank profiles. Any change to verified bank details resets the profile to onboarding.
+Super Admins create and archive organizations and provision their Admin, HR, and employee accounts. Organization Admins can provision HR and employee accounts in their own organization. Employee accounts must be linked to one active employee in the same organization. Admins and HR can create, update, and separate employees, but only Admins can verify bank profiles. Any change to verified bank details resets the profile to onboarding.
 
-Payroll preparation and attendance imports are HR-or-higher operations. Salary structures are created and edited by HR-or-higher but require an administrator to approve. Payroll approval/locking, statutory policy configuration, payment batches, bank export, settlement recording, and audit-event access require an administrator. A payroll submitter cannot approve the same run.
+Payroll preparation and attendance imports are HR-or-higher operations. Employees can submit monthly attendance only for their own linked employee record; HR/Admin approval is required before those facts affect payroll. Rejections require a reason, and employees can correct and resubmit rejected submissions. Pending/rejected submissions create payroll exceptions until resolved. Trusted HRIS attendance imports remain approved facts. Salary structures are created and edited by HR-or-higher but require an administrator to approve. Payroll approval/locking, statutory policy configuration, payment batches, bank export, settlement recording, and audit-event access require an administrator. A payroll submitter cannot approve the same run.
 
 Statutory policies are selected by each employee's payroll country (falling back to the organization country) and run period. Multiple countries may each have active policies for an organization; overlapping effective dates for the same country are rejected. Payroll generates an exception when no active policy applies rather than applying a rate from another country.
 
@@ -123,6 +123,9 @@ POST /api/v1/salary_structures/:id/approve
 
 POST /api/v1/attendance_imports
 GET  /api/v1/attendance_records
+POST /api/v1/attendance_records
+POST /api/v1/attendance_records/:id/approve
+POST /api/v1/attendance_records/:id/reject
 GET  /api/v1/audit_events?event_action=payroll_run.locked
 
 POST /api/v1/payment_batches

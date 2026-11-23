@@ -72,11 +72,38 @@ class PayrollPreparationService
             next
           end
 
+          attendance_record = attendance_records[employee.id]
+          if attendance_record && !attendance_record.approved?
+            reason = attendance_record.pending? ? "Attendance is awaiting HR approval" : "Attendance was rejected and must be resubmitted"
+            PayrollItem.create!(
+              payroll_run: @payroll_run,
+              employee: employee,
+              salary_structure: structure,
+              status: :exception,
+              period_days: period_days,
+              payable_days: 0,
+              lop_days: attendance_record.lop_days,
+              compoff_days: attendance_record.compoff_days,
+              gross_minor: 0,
+              deductions_minor: 0,
+              employer_cost_minor: 0,
+              net_minor: 0,
+              currency: structure.currency,
+              calculation_trace: {
+                exception: reason,
+                attendance_status: attendance_record.status,
+                employee_country_code: country_code,
+                statutory_policy_id: statutory_policy.id
+              }.to_json
+            )
+            next
+          end
+
           attendance = Attendance::Resolver.call(
             employee: employee,
             period: @payroll_run.period,
             period_days: period_days,
-            attendance_record: attendance_records[employee.id]
+            attendance_record: attendance_record
           )
           payable_days = attendance.payable_days
           basic = Money::Calculator.prorate(structure.basic_minor.to_i, payable_days, period_days)

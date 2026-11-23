@@ -39,7 +39,12 @@ Rails.application.routes.draw do
       end
       resources :audit_events, only: [:index]
       resources :attendance_imports, only: [:index, :show, :create]
-      resources :attendance_records, only: [:index]
+      resources :attendance_records, only: [:index, :create] do
+        member do
+          post :approve
+          post :reject
+        end
+      end
       post "integrations/attendance", to: "attendance_imports#create"
     end
   end

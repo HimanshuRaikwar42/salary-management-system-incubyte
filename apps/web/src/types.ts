@@ -1,4 +1,13 @@
-export type SessionUser = { id: number; email: string; role: string; organization_id: number | null }
+export type SessionUser = {
+  id: number
+  email: string
+  role: string
+  organization_id: number | null
+  employee_id?: number | null
+  employee_name?: string | null
+  employee_number?: string | null
+  employee_country_code?: string | null
+}
 export type Organization = {
   id: number
   name: string
@@ -21,7 +30,10 @@ export type ManagedUser = {
   organization_id: number | null
   organization_name: string | null
   email: string
-  role: 'hr' | 'admin' | 'super_admin'
+  role: 'hr' | 'admin' | 'super_admin' | 'employee'
+  employee_id?: number | null
+  employee_name?: string | null
+  employee_number?: string | null
   active: boolean
   created_at: string
 }
@@ -199,11 +211,18 @@ export type AttendanceImport = {
 }
 export type AttendanceRecord = {
   id: number
+  employee_id: number
   employee_name: string
   employee_number: string
+  employee_country_code: string
   period: string
   present_days: number
   lop_days: number
   compoff_days: number
   source: string
+  status: 'pending' | 'approved' | 'rejected'
+  submitted_by: string | null
+  reviewed_by: string | null
+  reviewed_at: string | null
+  review_notes: string | null
 }

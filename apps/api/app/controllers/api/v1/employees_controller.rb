@@ -2,13 +2,14 @@ module Api
   module V1
     class EmployeesController < ApplicationController
       before_action :authenticate_api_user!
-      before_action :require_hr!, only: [:create, :update, :destroy]
+      before_action :require_hr!
       before_action :require_admin!, only: [:verify_payroll_profile]
 
       def index
         organization_id = current_user.super_admin? ? params[:organization_id] : current_user.organization_id
         scope = Employee.includes(:organization).where(organization_id: organization_id)
         scope = scope.where("first_name LIKE ? OR last_name LIKE ? OR employee_number LIKE ?", "%#{params[:search]}%", "%#{params[:search]}%", "%#{params[:search]}%") if params[:search].present?
+        scope = scope.where(employment_status: :active) if params[:employment_status] == "active"
 
         page = Integer(params.fetch(:page, "1"), 10)
         per_page = Integer(params.fetch(:per_page, "25"), 10)
