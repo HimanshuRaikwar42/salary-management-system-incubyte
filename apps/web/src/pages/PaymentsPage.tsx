@@ -3,7 +3,8 @@ import { api, download } from '../lib/api'
 import { formatMoney } from '../lib/money'
 import { useAuth } from '../lib/auth'
 import { StatusPill } from '../components/StatusPill'
-import type { PaymentBatch } from '../types'
+import { BackgroundOperationNotice } from '../components/BackgroundOperationNotice'
+import type { BackgroundOperation, PaymentBatch } from '../types'
 
 export function PaymentsPage({ organizationId }: { organizationId: number | null }) {
   const { token, user } = useAuth()
@@ -12,6 +13,8 @@ export function PaymentsPage({ organizationId }: { organizationId: number | null
   const [error, setError] = useState<string | null>(null)
   const [paymentReference, setPaymentReference] = useState('')
   const [busy, setBusy] = useState(false)
+  const [operationId, setOperationId] = useState<number | null>(null)
+  const [operationActive, setOperationActive] = useState(false)
   const canPay = user?.role === 'admin' || user?.role === 'super_admin'
 
   const load = useCallback(async () => {
@@ -27,6 +30,11 @@ export function PaymentsPage({ organizationId }: { organizationId: number | null
     else setSelected(null)
     setError(null)
   }, [token, organizationId])
+
+  const operationFinished = useCallback(() => {
+    setOperationActive(false)
+    void load()
+  }, [load])
 
   useEffect(() => {
     load().catch((caught) => setError(caught instanceof Error ? caught.message : 'Could not load payment batches'))
@@ -55,13 +63,15 @@ export function PaymentsPage({ organizationId }: { organizationId: number | null
   async function markPaid() {
     if (!token || !selected || busy) return
     setBusy(true)
+    setOperationId(null)
     try {
-      await api(`/payment_batches/${selected.id}/pay`, token, {
+      const operation = await api<BackgroundOperation>(`/payment_batches/${selected.id}/pay`, token, {
         method: 'POST',
         body: JSON.stringify({ payment_reference: paymentReference }),
       })
+      setOperationId(operation.id)
+      setOperationActive(true)
       setError(null)
-      await load()
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Could not mark batch paid')
     } finally {
@@ -72,6 +82,7 @@ export function PaymentsPage({ organizationId }: { organizationId: number | null
   return (
     <>
       {error && <div className="error" role="alert">{error}</div>}
+      {operationId !== null && token && <BackgroundOperationNotice operationId={operationId} token={token} onFinished={operationFinished} />}
       <article className="table-card">
         <div className="table-heading"><div><p className="eyebrow">Disbursement</p><h2>Payment batches</h2></div></div>
         <div className="table-wrap">
@@ -105,7 +116,7 @@ export function PaymentsPage({ organizationId }: { organizationId: number | null
                 <label className="search-label">Bank reference
                   <input value={paymentReference} maxLength={100} onChange={(event) => setPaymentReference(event.target.value)} />
                 </label>
-                <button className="primary" type="button" disabled={busy || selected.payable_count === 0} onClick={() => void markPaid()}>{busy ? 'Recording…' : 'Confirm payment'}</button>
+                <button className="primary" type="button" disabled={busy || operationActive || selected.payable_count === 0} onClick={() => void markPaid()}>{busy ? 'Queueing…' : 'Confirm payment'}</button>
               </div>
             )}
           </div>

@@ -4,7 +4,8 @@ import { api } from '../lib/api'
 import { formatMoney } from '../lib/money'
 import { useAuth } from '../lib/auth'
 import { StatusPill } from '../components/StatusPill'
-import type { PayrollRun } from '../types'
+import { BackgroundOperationNotice } from '../components/BackgroundOperationNotice'
+import type { BackgroundOperation, PayrollRun } from '../types'
 
 export function PayrollRunsPage({ organizationId, currency }: { organizationId: number | null; currency: string }) {
   const { token } = useAuth()
@@ -14,6 +15,8 @@ export function PayrollRunsPage({ organizationId, currency }: { organizationId: 
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [loading, setLoading] = useState(true)
+  const [operationId, setOperationId] = useState<number | null>(null)
+  const [operationActive, setOperationActive] = useState(false)
 
   const load = useCallback(async () => {
     if (!token || !organizationId) {
@@ -31,6 +34,11 @@ export function PayrollRunsPage({ organizationId, currency }: { organizationId: 
     }
   }, [token, organizationId])
 
+  const operationFinished = useCallback((operation: BackgroundOperation) => {
+    setOperationActive(false)
+    if (operation.status === 'completed') void load()
+  }, [load])
+
   useEffect(() => {
     load().catch((caught) => setError(caught instanceof Error ? caught.message : 'Could not load payroll runs'))
   }, [load])
@@ -38,8 +46,11 @@ export function PayrollRunsPage({ organizationId, currency }: { organizationId: 
   async function prepare() {
     if (!token || !organizationId) return
     setBusy(true)
+    setOperationId(null)
     try {
-      await api('/payroll_runs', token, { method: 'POST', body: JSON.stringify({ organization_id: organizationId, period, run_type: runType }) })
+      const operation = await api<BackgroundOperation>('/payroll_runs', token, { method: 'POST', body: JSON.stringify({ organization_id: organizationId, period, run_type: runType }) })
+      setOperationId(operation.id)
+      setOperationActive(true)
       setError(null)
       await load()
     } catch (caught) {
@@ -62,10 +73,11 @@ export function PayrollRunsPage({ organizationId, currency }: { organizationId: 
               <option value="correction">Correction</option>
             </select>
           </label>
-          <button className="primary" type="button" disabled={busy || !organizationId || !period} onClick={() => void prepare()}>{busy ? 'Preparing…' : 'Prepare payroll'}</button>
+          <button className="primary" type="button" disabled={busy || operationActive || !organizationId || !period} onClick={() => void prepare()}>{busy ? 'Queueing…' : 'Prepare payroll'}</button>
         </div>
       </div>
       {error && <div className="error inset" role="alert">{error}</div>}
+      {operationId !== null && token && <BackgroundOperationNotice operationId={operationId} token={token} onFinished={operationFinished} />}
       <div className="table-wrap">
         <table>
           <thead><tr><th>Period</th><th>Type</th><th>Status</th><th>Headcount</th><th>Exceptions</th><th>Net</th></tr></thead>
@@ -74,7 +86,7 @@ export function PayrollRunsPage({ organizationId, currency }: { organizationId: 
               <tr key={run.id}>
                 <td><Link to={`/payroll-runs/${run.id}`}>{run.period}</Link></td>
                 <td>{run.run_type}</td>
-                <td><StatusPill value={run.status} /></td>
+                <td><StatusPill value={run.processing ? 'processing' : run.status} /></td>
                 <td>{run.headcount}</td>
                 <td>{run.exception_count}</td>
                 <td>{formatMoney(run.net_minor, currency)}</td>

@@ -45,7 +45,7 @@ function AuthenticatedApp() {
   const organization = organizations.find((item) => item.id === selected)
   const currency = organization?.default_currency || 'USD'
 
-  if (user?.role === 'employee' && location.pathname !== '/attendance') {
+  if (user?.role === 'employee' && !['/attendance', '/'].includes(location.pathname)) {
     return <Navigate to="/attendance" replace />
   }
 

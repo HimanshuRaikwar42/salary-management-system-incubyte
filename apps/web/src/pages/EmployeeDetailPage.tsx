@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { StatusPill } from '../components/StatusPill'
+import { DetailField, DetailHero, DetailPage, DetailSection } from '../components/DetailLayout'
 import { api } from '../lib/api'
 import { formatMoney } from '../lib/money'
 import { useAuth } from '../lib/auth'
@@ -77,52 +78,58 @@ export function EmployeeDetailPage() {
   if (!employee) return error ? <div className="error" role="alert">{error}</div> : <p>Loading employee…</p>
 
   return (
-    <>
+    <DetailPage>
       {error && <div className="error" role="alert">{error}</div>}
-      <article className="table-card">
-        <div className="table-heading">
-          <div><p className="eyebrow">{employee.organization.name} · {employee.employee_number}</p><h2>{employee.name}</h2><p className="muted">{employee.designation || 'Employee'}{employee.department ? ` · ${employee.department}` : ''}</p></div>
-          <div className="directory-actions"><StatusPill value={employee.employment_status} />{canEdit && <Link className="page-button" to={`/employees/${employee.id}/edit`}>Edit details</Link>}{canEdit && employee.employment_status !== 'separated' && <button className="page-button" type="button" disabled={busy} onClick={() => void separateEmployee()}>Separate employee</button>}</div>
+      <DetailHero
+        eyebrow={`${employee.organization.name} · Employee profile`}
+        title={employee.name}
+        subtitle={<>{employee.employee_number} · {employee.designation || 'Employee'}{employee.department ? ` · ${employee.department}` : ''}</>}
+        status={<StatusPill value={employee.employment_status} />}
+        actions={<>{canEdit && <Link className="page-button" to={`/employees/${employee.id}/edit`}>Edit details</Link>}{canEdit && employee.employment_status !== 'separated' && <button className="page-button" type="button" disabled={busy} onClick={() => void separateEmployee()}>Separate employee</button>}</>}
+      />
+      <DetailSection eyebrow="Personal and employment" title="Employee information">
+        <div className="detail-grid">
+          <DetailField label="Work email">{employee.email}</DetailField>
+          <DetailField label="Phone">{employee.phone}</DetailField>
+          <DetailField label="Country / currency">{employee.country_code} · {employee.organization.default_currency}</DetailField>
+          <DetailField label="Employment type">{employee.employment_type}</DetailField>
+          <DetailField label="Joining date">{employee.joining_date}</DetailField>
+          <DetailField label="Confirmation date">{employee.confirmation_date}</DetailField>
+          <DetailField label="Manager">{employee.manager ? `${employee.manager.name} (${employee.manager.employee_number})` : '—'}</DetailField>
+          <DetailField label="Work location">{employee.work_location}</DetailField>
+          <DetailField label="Address">{[employee.address_line1, employee.address_line2, employee.city, employee.state, employee.postal_code].filter(Boolean).join(', ')}</DetailField>
+          <DetailField label="Login account">{employee.user_account ? `${employee.user_account.email} · ${employee.user_account.role} · ${employee.user_account.active ? 'active' : 'inactive'}` : 'No login account'}</DetailField>
         </div>
-        <div className="form-grid">
-          <p><strong>Work email</strong><br />{employee.email}</p><p><strong>Phone</strong><br />{employee.phone || '—'}</p>
-          <p><strong>Country / currency</strong><br />{employee.country_code} · {employee.organization.default_currency}</p><p><strong>Employment type</strong><br />{employee.employment_type || '—'}</p>
-          <p><strong>Joining date</strong><br />{employee.joining_date || '—'}</p><p><strong>Confirmation date</strong><br />{employee.confirmation_date || '—'}</p>
-          <p><strong>Manager</strong><br />{employee.manager ? `${employee.manager.name} (${employee.manager.employee_number})` : '—'}</p><p><strong>Work location</strong><br />{employee.work_location || '—'}</p>
-          <p><strong>Address</strong><br />{[employee.address_line1, employee.address_line2, employee.city, employee.state, employee.postal_code].filter(Boolean).join(', ') || '—'}</p>
-          <p><strong>Login account</strong><br />{employee.user_account ? `${employee.user_account.email} · ${employee.user_account.role} · ${employee.user_account.active ? 'active' : 'inactive'}` : 'No login account'}</p>
-        </div>
-      </article>
-      <article className="table-card">
-        <div className="table-heading"><div><p className="eyebrow">Compensation profile</p><h2>Payroll and bank details</h2></div></div>
-        {employee.salary_profile ? <><div className="form-grid">
-          <p><strong>Profile status</strong><br />{employee.salary_profile.status}</p><p><strong>PF eligibility / ID</strong><br />{employee.salary_profile.pf_applicable ? 'Applicable' : 'Not applicable'} · {employee.salary_profile.pf_number || '—'}</p>
-          <p><strong>ESIC eligibility / ID</strong><br />{employee.salary_profile.esic_applicable ? 'Applicable' : 'Not applicable'} · {employee.salary_profile.esic_number || '—'}</p><p><strong>Salary account</strong><br />{employee.salary_profile.account_name || '—'} · {employee.salary_profile.account_number_masked || '—'}</p>
-          <p><strong>Bank / branch</strong><br />{[employee.salary_profile.bank_name, employee.salary_profile.branch_name].filter(Boolean).join(' · ') || '—'}</p><p><strong>Routing code</strong><br />{employee.salary_profile.ifsc || '—'}</p>
-        </div>{canVerifyProfile && employee.salary_profile.status !== 'verified' && <button className="primary" type="button" disabled={busy} onClick={() => void verifyProfile()}>Verify bank details</button>}</> : <p className="muted">No salary profile is recorded.</p>}
-      </article>
-      <article className="table-card">
-        <div className="table-heading"><div><p className="eyebrow">Effective-dated history</p><h2>Salary structures</h2></div><Link to="/salary-structures">Manage structures</Link></div>
+      </DetailSection>
+      <DetailSection eyebrow="Compensation profile" title="Payroll and bank details" actions={canVerifyProfile && employee.salary_profile?.status !== 'verified' ? <button className="primary" type="button" disabled={busy || !employee.salary_profile} onClick={() => void verifyProfile()}>Verify bank details</button> : undefined}>
+        {employee.salary_profile ? <div className="detail-grid">
+          <DetailField label="Profile status">{employee.salary_profile.status}</DetailField>
+          <DetailField label="PF eligibility / ID">{employee.salary_profile.pf_applicable ? 'Applicable' : 'Not applicable'} · {employee.salary_profile.pf_number}</DetailField>
+          <DetailField label="ESIC eligibility / ID">{employee.salary_profile.esic_applicable ? 'Applicable' : 'Not applicable'} · {employee.salary_profile.esic_number}</DetailField>
+          <DetailField label="Salary account">{employee.salary_profile.account_name} · {employee.salary_profile.account_number_masked}</DetailField>
+          <DetailField label="Bank / branch">{[employee.salary_profile.bank_name, employee.salary_profile.branch_name].filter(Boolean).join(' · ')}</DetailField>
+          <DetailField label="Routing code">{employee.salary_profile.ifsc}</DetailField>
+        </div> : <p className="muted">No salary profile is recorded.</p>}
+      </DetailSection>
+      <DetailSection eyebrow="Effective-dated history" title="Salary structures" actions={<Link to="/salary-structures">Manage structures</Link>}>
         <div className="table-wrap"><table><thead><tr><th>Effective</th><th>Status</th><th>Monthly CTC</th><th>Basic / HRA (monthly)</th><th></th></tr></thead><tbody>
           {employee.salary_structures.map((structure) => <tr key={structure.id}><td>{structure.effective_from} – {structure.effective_to || 'Current'}</td><td><StatusPill value={structure.status} /></td><td>{formatMoney(structure.ctc_minor, structure.currency)}</td><td>{formatMoney(structure.basic_minor, structure.currency)} / {formatMoney(structure.hra_minor, structure.currency)}</td><td><Link to={`/salary-structures/${structure.id}`}>Details</Link></td></tr>)}
           {employee.salary_structures.length === 0 && <tr><td colSpan={5} className="table-message">No salary structures recorded.</td></tr>}
         </tbody></table></div>
-      </article>
-      <article className="table-card">
-        <div className="table-heading"><div><p className="eyebrow">Locked payroll snapshots</p><h2>Payroll history</h2></div><Link to="/payroll-runs">Payroll runs</Link></div>
+      </DetailSection>
+      <DetailSection eyebrow="Locked payroll snapshots" title="Payroll history" actions={<Link to="/payroll-runs">Payroll runs</Link>}>
         <div className="table-wrap"><table><thead><tr><th>Period</th><th>Run / item status</th><th>Gross</th><th>Deductions</th><th>Net pay</th><th></th></tr></thead><tbody>
           {employee.payroll_history.map((item) => <tr key={item.id}><td>{item.period}</td><td>{item.run_type} · {item.run_status} / {item.item_status}</td><td>{formatMoney(item.gross_minor, item.currency)}</td><td>{formatMoney(item.deductions_minor, item.currency)}</td><td>{formatMoney(item.net_minor, item.currency)}</td><td>{item.payslip_id && <Link to={`/payslips/${item.payslip_id}`}>Payslip</Link>}</td></tr>)}
           {employee.payroll_history.length === 0 && <tr><td colSpan={6} className="table-message">No payroll history recorded.</td></tr>}
         </tbody></table></div>
-      </article>
-      <article className="table-card">
-        <div className="table-heading"><div><p className="eyebrow">Attendance records</p><h2>Recent attendance</h2></div></div>
+      </DetailSection>
+      <DetailSection eyebrow="Attendance records" title="Recent attendance">
         <div className="table-wrap"><table><thead><tr><th>Period</th><th>Present days</th><th>LOP days</th><th>Comp-off</th><th>Source</th></tr></thead><tbody>
           {employee.attendance_history.map((record) => <tr key={`${record.period}-${record.source}`}><td>{record.period}</td><td>{record.present_days}</td><td>{record.lop_days}</td><td>{record.compoff_days}</td><td>{record.source}</td></tr>)}
           {employee.attendance_history.length === 0 && <tr><td colSpan={5} className="table-message">No attendance records recorded.</td></tr>}
         </tbody></table></div>
-      </article>
-      <div className="pagination-controls"><button className="page-button" type="button" onClick={() => navigate('/employees')}>Back to employees</button></div>
-    </>
+      </DetailSection>
+      <div className="detail-toolbar"><button className="page-button" type="button" onClick={() => navigate('/employees')}>Back to employees</button></div>
+    </DetailPage>
   )
 }

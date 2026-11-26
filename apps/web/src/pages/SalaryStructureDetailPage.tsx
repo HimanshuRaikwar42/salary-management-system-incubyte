@@ -4,6 +4,7 @@ import { StatusPill } from '../components/StatusPill'
 import { api } from '../lib/api'
 import { formatMoney } from '../lib/money'
 import { useAuth } from '../lib/auth'
+import { DetailField, DetailHero, DetailMetric, DetailMetrics, DetailPage, DetailSection } from '../components/DetailLayout'
 
 type StructureDetail = {
   id: number
@@ -43,21 +44,37 @@ export function SalaryStructureDetailPage({ currency }: { currency: string }) {
   if (!structure) return error ? <div className="error" role="alert">{error}</div> : <p>Loading salary structure…</p>
 
   return (
-    <article className="table-card">
-      <div className="table-heading"><div><p className="eyebrow">{structure.organization.name} · Salary structure #{structure.id}</p><h2>{structure.employee_name}</h2><p className="muted">{structure.employee_number} · {structure.employee.designation || 'Employee'} · {structure.employee.department || 'No department'}</p></div><StatusPill value={structure.status} /></div>
-      <div className="cards inset-cards">
-        <article><span>Monthly CTC</span><strong>{formatMoney(structure.ctc_minor, structure.currency || currency)}</strong></article>
-        <article><span>Monthly basic</span><strong>{formatMoney(structure.basic_minor, structure.currency || currency)}</strong></article>
-        <article><span>Monthly HRA</span><strong>{formatMoney(structure.hra_minor, structure.currency || currency)}</strong></article>
-      </div>
-      <div className="form-grid">
-        <p><strong>Employee email</strong><br />{structure.employee.email}</p><p><strong>Effective period</strong><br />{structure.effective_from} – {structure.effective_to || 'Current'}</p>
-        <p><strong>Appraisal date</strong><br />{structure.appraisal_date || '—'}</p><p><strong>Next appraisal</strong><br />{structure.next_appraisal_date || '—'}</p>
-        <p><strong>Notice period</strong><br />{structure.notice_period ? `${structure.notice_period} days` : '—'}</p><p><strong>Service agreement</strong><br />{structure.service_agreement == null ? '—' : structure.service_agreement ? 'Yes' : 'No'}</p>
-        <p><strong>Approved by</strong><br />{structure.approval.approved_by || 'Not approved'}</p><p><strong>Approved at</strong><br />{structure.approval.approved_at || '—'}</p>
-      </div>
-      <p><strong>Appraisal note</strong><br />{structure.appraisal_note || '—'}</p>
-      <Link to={`/employees/${structure.employee_id}`}>View employee record</Link>
-    </article>
+    <DetailPage>
+      <DetailHero
+        eyebrow={`${structure.organization.name} · Salary structure #${structure.id}`}
+        title={`${structure.employee_name} · ${structure.employee_number}`}
+        subtitle={`${structure.employee.designation || 'Employee'} · ${structure.employee.department || 'No department'}`}
+        status={<StatusPill value={structure.status} />}
+        actions={<Link className="page-button" to={`/employees/${structure.employee_id}`}>View employee</Link>}
+      />
+      <DetailSection eyebrow="Monthly compensation" title="Salary breakdown">
+        <DetailMetrics>
+          <DetailMetric label="Monthly CTC" value={formatMoney(structure.ctc_minor, structure.currency || currency)} />
+          <DetailMetric label="Monthly basic" value={formatMoney(structure.basic_minor, structure.currency || currency)} />
+          <DetailMetric label="Monthly HRA" value={formatMoney(structure.hra_minor, structure.currency || currency)} />
+          <DetailMetric label="Currency" value={structure.currency || currency} />
+        </DetailMetrics>
+      </DetailSection>
+      <DetailSection eyebrow="Terms and dates" title="Structure details">
+        <div className="detail-grid">
+          <DetailField label="Employee email">{structure.employee.email}</DetailField>
+          <DetailField label="Effective period">{structure.effective_from} – {structure.effective_to || 'Current'}</DetailField>
+          <DetailField label="Appraisal date">{structure.appraisal_date}</DetailField>
+          <DetailField label="Next appraisal">{structure.next_appraisal_date}</DetailField>
+          <DetailField label="Notice period">{structure.notice_period ? `${structure.notice_period} days` : '—'}</DetailField>
+          <DetailField label="Service agreement">{structure.service_agreement == null ? '—' : structure.service_agreement ? 'Yes' : 'No'}</DetailField>
+          <DetailField label="Approved by">{structure.approval.approved_by || 'Not approved'}</DetailField>
+          <DetailField label="Approved at">{structure.approval.approved_at}</DetailField>
+        </div>
+      </DetailSection>
+      <DetailSection eyebrow="Review notes" title="Appraisal note">
+        <p className="detail-note">{structure.appraisal_note || 'No appraisal note recorded.'}</p>
+      </DetailSection>
+    </DetailPage>
   )
 }

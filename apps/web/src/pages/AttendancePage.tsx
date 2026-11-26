@@ -3,7 +3,73 @@ import type { FormEvent } from 'react'
 import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { StatusPill } from '../components/StatusPill'
-import type { AttendanceImport, AttendanceRecord, PageMeta } from '../types'
+import { BackgroundOperationNotice } from '../components/BackgroundOperationNotice'
+import type { AttendanceImport, AttendanceRecord, BackgroundOperation, Employee, PageMeta } from '../types'
+
+type AttendanceImportRow = {
+  id: number
+  employeeNumber: string
+  lopDays: string
+  compoffDays: string
+  externalId: string
+}
+
+function createAttendanceImportRow(id: number): AttendanceImportRow {
+  return { id, employeeNumber: '', lopDays: '0', compoffDays: '0', externalId: '' }
+}
+
+function getPeriodDays(period: string): number {
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(period)) return 0
+  return new Date(Number(period.slice(0, 4)), Number(period.slice(5, 7)), 0).getDate()
+}
+
+function getPresentDays(periodDays: number, lopDays: string): number {
+  return Math.max(periodDays - (Number(lopDays) || 0), 0)
+}
+
+function AttendanceEmployeePicker({
+  employees,
+  loading,
+  error,
+  value,
+  excludedEmployeeNumbers,
+  onChange,
+}: {
+  employees: Employee[]
+  loading: boolean
+  error: string | null
+  value: string
+  excludedEmployeeNumbers: string[]
+  onChange: (employeeNumber: string) => void
+}) {
+  const availableEmployees = employees.filter(
+    (employee) => employee.employee_number === value || !excludedEmployeeNumbers.includes(employee.employee_number),
+  )
+
+  return (
+    <div className="employee-picker">
+      <label>Employee
+        <select
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          required
+          disabled={loading || employees.length === 0}
+        >
+          <option value="">{loading ? 'Loading employees…' : 'Select an employee'}</option>
+          {availableEmployees.map((employee) => (
+            <option key={employee.id} value={employee.employee_number}>
+              {employee.name} · {employee.employee_number}
+            </option>
+          ))}
+        </select>
+      </label>
+      {error && <p className="error" role="alert">{error}</p>}
+      {!loading && !error && employees.length === 0 && (
+        <p className="muted">No employees found for this organization.</p>
+      )}
+    </div>
+  )
+}
 
 export function AttendancePage({
   organizationId,
@@ -18,16 +84,22 @@ export function AttendancePage({
   const [records, setRecords] = useState<AttendanceRecord[]>([])
   const [currentMonth] = useState(() => new Date().toISOString().slice(0, 7))
   const [period, setPeriod] = useState(currentMonth)
-  const [presentDays, setPresentDays] = useState('')
-  const [lopDays, setLopDays] = useState('')
+  const [lopDays, setLopDays] = useState('0')
   const [compoffDays, setCompoffDays] = useState('0')
   const [source, setSource] = useState('workday')
-  const [payload, setPayload] = useState('[\n  {"employee_number":"EMP-00001","present_days":28,"lop_days":2,"compoff_days":0,"external_id":"WD-1001"}\n]')
+  const requiresExternalReference = source === 'workday' || source === 'bamboohr'
+  const [importRows, setImportRows] = useState<AttendanceImportRow[]>([createAttendanceImportRow(1)])
+  const [operationId, setOperationId] = useState<number | null>(null)
+  const [operationActive, setOperationActive] = useState(false)
+  const [employees, setEmployees] = useState<Employee[]>([])
+  const [employeesLoading, setEmployeesLoading] = useState(false)
+  const [employeesError, setEmployeesError] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [page, setPage] = useState(1)
   const [meta, setMeta] = useState<PageMeta>({ page: 1, per_page: 25, total: 0, total_pages: 0 })
   const [busy, setBusy] = useState(false)
+  const periodDays = getPeriodDays(period)
 
   const load = useCallback(async (requestedPage = page) => {
     if (!token || !organizationId) {
@@ -58,21 +130,96 @@ export function AttendancePage({
     setError(null)
   }, [token, organizationId, page, isEmployee])
 
+  const operationFinished = useCallback(() => {
+    setOperationActive(false)
+    void load(1)
+  }, [load])
+
   useEffect(() => {
     load().catch((caught) => setError(caught instanceof Error ? caught.message : 'Could not load attendance'))
   }, [load])
 
+  useEffect(() => {
+    let active = true
+    if (!token || !organizationId || isEmployee) {
+      setEmployees([])
+      setEmployeesLoading(false)
+      setEmployeesError(null)
+      return () => { active = false }
+    }
+    const accessToken = token
+    const selectedOrganizationId = organizationId
+
+    async function loadEmployees() {
+      setEmployeesLoading(true)
+      setEmployeesError(null)
+      try {
+        const query = new URLSearchParams({
+          organization_id: String(selectedOrganizationId),
+          page: '1',
+          per_page: '100',
+        })
+        const firstPage = await api<{ data: Employee[]; meta: PageMeta }>(`/employees?${query}`, accessToken)
+        const remainingPages = await Promise.all(
+          Array.from({ length: Math.max(firstPage.meta.total_pages - 1, 0) }, (_, index) => {
+            const pageQuery = new URLSearchParams(query)
+            pageQuery.set('page', String(index + 2))
+            return api<{ data: Employee[] }>(`/employees?${pageQuery}`, accessToken)
+          }),
+        )
+        if (active) setEmployees([...firstPage.data, ...remainingPages.flatMap((result) => result.data)])
+      } catch (caught) {
+        if (active) setEmployeesError(caught instanceof Error ? caught.message : 'Could not load employees')
+      } finally {
+        if (active) setEmployeesLoading(false)
+      }
+    }
+
+    void loadEmployees()
+    return () => { active = false }
+  }, [token, organizationId, isEmployee])
+
   async function importRecords(event: FormEvent) {
     event.preventDefault()
     if (!token || !organizationId || busy) return
+
+    setOperationId(null)
+    if (importRows.some((row) => !row.employeeNumber)) {
+      setError('Choose an employee from the search results for every attendance row.')
+      return
+    }
+
+    const employeeNumbers = importRows.map((row) => row.employeeNumber.trim().toLowerCase())
+    if (new Set(employeeNumbers).size !== employeeNumbers.length) {
+      setError('Each employee can only appear once in an import. Remove any duplicate employee numbers.')
+      return
+    }
+
+    if (importRows.some((row) => Number(row.lopDays) > periodDays)) {
+      setError(`Loss-of-pay days cannot exceed ${periodDays} for this month.`)
+      return
+    }
+
     setBusy(true)
     try {
-      const recordsJson: unknown = JSON.parse(payload)
-      if (!Array.isArray(recordsJson)) throw new Error('Attendance data must be a JSON array of records')
-      await api('/attendance_imports', token, {
+      const operation = await api<BackgroundOperation>('/attendance_imports', token, {
         method: 'POST',
-        body: JSON.stringify({ organization_id: organizationId, period, source, records: recordsJson, notes: 'Imported from HRIS connector UI' }),
+        body: JSON.stringify({
+          organization_id: organizationId,
+          period,
+          source,
+          records: importRows.map((row) => ({
+            employee_number: row.employeeNumber.trim(),
+            present_days: getPresentDays(periodDays, row.lopDays),
+            lop_days: Number(row.lopDays),
+            compoff_days: Number(row.compoffDays || 0),
+            external_id: row.externalId.trim() || undefined,
+          })),
+          notes: 'Entered using attendance import form',
+        }),
       })
+      setOperationId(operation.id)
+      setOperationActive(true)
       setError(null)
       setPage(1)
       await load(1)
@@ -86,17 +233,15 @@ export function AttendancePage({
   useEffect(() => {
     if (!isEmployee) return
     const existing = records.find((record) => record.period === period)
-    setPresentDays(existing ? String(existing.present_days) : '')
-    setLopDays(existing ? String(existing.lop_days) : '')
+    setLopDays(existing ? String(existing.lop_days) : '0')
     setCompoffDays(existing ? String(existing.compoff_days) : '0')
   }, [isEmployee, period, records])
 
   async function submitAttendance(event: FormEvent) {
     event.preventDefault()
     if (!token || !organizationId || busy) return
-    const monthDays = new Date(Number(period.slice(0, 4)), Number(period.slice(5, 7)), 0).getDate()
-    if (Number(presentDays) + Number(lopDays) > monthDays) {
-      setError(`Present and loss-of-pay days cannot exceed ${monthDays} for this month.`)
+    if (Number(lopDays) > periodDays) {
+      setError(`Loss-of-pay days cannot exceed ${periodDays} for this month.`)
       return
     }
 
@@ -106,7 +251,7 @@ export function AttendancePage({
         method: 'POST',
         body: JSON.stringify({
           period,
-          present_days: Number(presentDays),
+          present_days: getPresentDays(periodDays, lopDays),
           lop_days: Number(lopDays),
           compoff_days: Number(compoffDays || 0),
         }),
@@ -147,6 +292,7 @@ export function AttendancePage({
     <>
       {error && <div className="error" role="alert">{error}</div>}
       {notice && <div className="success" role="status">{notice}</div>}
+      {operationId !== null && token && <BackgroundOperationNotice operationId={operationId} token={token} onFinished={operationFinished} />}
       {isEmployee ? (
         <article className="table-card form-card">
           <div className="table-heading"><div><p className="eyebrow">Employee self-service</p><h2>Submit monthly attendance</h2></div></div>
@@ -154,11 +300,11 @@ export function AttendancePage({
           <form className="stack-form" onSubmit={(event) => void submitAttendance(event)}>
             <div className="form-grid">
               <label>Payroll period<input type="month" max={currentMonth} value={period} onChange={(event) => setPeriod(event.target.value)} required /></label>
-              <label>Present days<input type="number" min="0" max="31" step="0.5" value={presentDays} onChange={(event) => setPresentDays(event.target.value)} required /></label>
-              <label>Loss-of-pay days<input type="number" min="0" max="31" step="0.5" value={lopDays} onChange={(event) => setLopDays(event.target.value)} required /></label>
+              <label>Present days (calculated)<input type="number" value={getPresentDays(periodDays, lopDays)} readOnly /></label>
+              <label>Loss-of-pay days<input type="number" min="0" max={periodDays} step="0.5" value={lopDays} onChange={(event) => setLopDays(event.target.value)} required /></label>
               <label>Comp-off days<input type="number" min="0" max="31" step="0.5" value={compoffDays} onChange={(event) => setCompoffDays(event.target.value)} required /></label>
             </div>
-            <p className="muted">HR must approve the submission before payroll uses it. Approved attendance is matched to your organization and employee country, then the active country policy is applied during payroll calculation.</p>
+            <p className="muted">Present days are calculated as {periodDays} calendar days minus loss-of-pay days. Comp-off is counted separately in payroll. HR must approve the submission before payroll uses it.</p>
             <button className="primary" type="submit" disabled={busy || !organizationId || records.some((record) => record.period === period && record.status === 'approved')}>{busy ? 'Submitting…' : records.some((record) => record.period === period && record.status === 'approved') ? 'Attendance already approved' : 'Submit attendance for review'}</button>
           </form>
         </article>
@@ -166,20 +312,106 @@ export function AttendancePage({
         <div className="table-heading"><div><p className="eyebrow">Integrations</p><h2>Import attendance / leave</h2></div></div>
         <form className="stack-form" onSubmit={(event) => void importRecords(event)}>
           <div className="form-grid">
-            <label>Period<input type="month" value={period} onChange={(event) => setPeriod(event.target.value)} /></label>
+            <label>Period<input type="month" value={period} onChange={(event) => setPeriod(event.target.value)} required /></label>
             <label>Source
-              <select value={source} onChange={(event) => setSource(event.target.value)}>
+              <select
+                value={source}
+                onChange={(event) => {
+                  const selectedSource = event.target.value
+                  setSource(selectedSource)
+                  if (selectedSource === 'manual') {
+                    setImportRows((rows) => rows.map((row) => ({ ...row, externalId: '' })))
+                  }
+                }}
+              >
                 <option value="workday">Workday</option>
                 <option value="bamboohr">BambooHR</option>
                 <option value="manual">Manual upload</option>
               </select>
             </label>
           </div>
-          <label>External records JSON
-            <textarea rows={8} value={payload} onChange={(event) => setPayload(event.target.value)} />
-          </label>
-          <button className="primary" type="submit" disabled={busy || !organizationId}>{busy ? 'Importing…' : 'Sync attendance'}</button>
-          <p className="muted">The same payload is accepted by <code>POST /api/v1/integrations/attendance</code> for scheduled HRIS jobs.</p>
+          <div className="import-instructions">
+            <strong>Enter attendance for each employee</strong>
+            <p>Select an employee by name and employee number, then enter loss-of-pay and comp-off days. Present days are calculated automatically from the selected month ({periodDays} calendar days).{requiresExternalReference ? ' Enter the employee record reference from the selected HR system.' : ' Manual imports do not need an external reference.'}</p>
+          </div>
+          <div className="import-record-list">
+            {importRows.map((row, index) => (
+              <section className="import-record" key={row.id} aria-label={`Employee ${index + 1} attendance`}>
+                <div className="import-record-heading">
+                  <strong>Employee {index + 1}</strong>
+                  <button
+                    className="page-button"
+                    type="button"
+                    disabled={busy || importRows.length === 1}
+                    onClick={() => setImportRows((rows) => rows.filter((item) => item.id !== row.id))}
+                  >
+                    Remove
+                  </button>
+                </div>
+                <div className="import-record-fields">
+                  {token && organizationId && (
+                    <AttendanceEmployeePicker
+                      employees={employees}
+                      loading={employeesLoading}
+                      error={employeesError}
+                      value={row.employeeNumber}
+                      excludedEmployeeNumbers={importRows
+                        .filter((item) => item.id !== row.id)
+                        .map((item) => item.employeeNumber)}
+                      onChange={(employeeNumber) => setImportRows((rows) => rows.map((item) => item.id === row.id ? { ...item, employeeNumber } : item))}
+                    />
+                  )}
+                  <label>Present days (calculated)
+                    <input type="number" value={getPresentDays(periodDays, row.lopDays)} readOnly />
+                  </label>
+                  <label>Loss-of-pay days
+                    <input
+                      type="number"
+                      min="0"
+                      max={periodDays}
+                      step="0.5"
+                      value={row.lopDays}
+                      onChange={(event) => setImportRows((rows) => rows.map((item) => item.id === row.id ? { ...item, lopDays: event.target.value } : item))}
+                      required
+                    />
+                  </label>
+                  <label>Comp-off days
+                    <input
+                      type="number"
+                      min="0"
+                      max="31"
+                      step="0.5"
+                      value={row.compoffDays}
+                      onChange={(event) => setImportRows((rows) => rows.map((item) => item.id === row.id ? { ...item, compoffDays: event.target.value } : item))}
+                      required
+                    />
+                  </label>
+                  {requiresExternalReference && <label>External reference
+                    <input
+                      type="text"
+                      autoComplete="off"
+                      placeholder="e.g. WD-1001"
+                      value={row.externalId}
+                      onChange={(event) => setImportRows((rows) => rows.map((item) => item.id === row.id ? { ...item, externalId: event.target.value } : item))}
+                      required
+                    />
+                  </label>}
+                </div>
+              </section>
+            ))}
+          </div>
+          <div className="import-actions">
+            <button
+              className="page-button"
+              type="button"
+              disabled={busy}
+              onClick={() => setImportRows((rows) => [...rows, createAttendanceImportRow(Math.max(...rows.map((row) => row.id)) + 1)])}
+            >
+              Add another employee
+            </button>
+            <button className="primary" type="submit" disabled={busy || operationActive || !organizationId}>{busy ? 'Queueing…' : 'Import attendance'}</button>
+          </div>
+          <p className="muted">Scheduled HRIS integrations can continue sending attendance automatically.</p>
         </form>
       </article>}
       {!isEmployee && <article className="table-card">

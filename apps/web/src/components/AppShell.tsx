@@ -4,7 +4,7 @@ import { useAuth } from '../lib/auth'
 import type { Organization } from '../types'
 
 const links = [
-  { to: '/', label: 'Overview', roles: ['hr', 'admin', 'super_admin'] },
+  { to: '/', label: 'Overview', roles: ['hr', 'admin', 'super_admin', 'employee'] },
   { to: '/employees', label: 'Employees', roles: ['hr', 'admin', 'super_admin'] },
   { to: '/users', label: 'User access', roles: ['admin', 'super_admin'] },
   { to: '/organizations', label: 'Organizations', roles: ['super_admin'] },

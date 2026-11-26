@@ -137,12 +137,43 @@ export function StatutoryPoliciesPage({ organizationId, organizationCountry = ''
     }
   }
 
+  async function deactivate(policy: StatutoryPolicy) {
+    if (!token || busy) return
+    if (!window.confirm(`Deactivate ${policy.name} (${policy.country_code})? It will no longer be selected for payroll calculations.`)) return
+    setBusy(true)
+    try {
+      await api(`/statutory_policies/${policy.id}/deactivate`, token, { method: 'POST' })
+      setError(null)
+      await load()
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Could not deactivate policy')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function deletePolicy(policy: StatutoryPolicy) {
+    if (!token || busy) return
+    if (!window.confirm(`Permanently delete ${policy.name} (${policy.country_code})? This cannot be undone. Existing payroll calculation traces will retain their saved values but the policy record will be removed.`)) return
+    setBusy(true)
+    try {
+      await api(`/statutory_policies/${policy.id}`, token, { method: 'DELETE' })
+      if (editingId === policy.id) setEditingId(null)
+      setError(null)
+      await load()
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Could not delete policy')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
     <>
       {error && <div className="error" role="alert">{error}</div>}
       {canManage && (
         <article className="table-card form-card">
-          <div className="table-heading"><div><p className="eyebrow">Jurisdiction</p><h2>{editingId ? 'Edit draft policy' : 'Configure statutory rates'}</h2><p className="muted">Policies are selected automatically from each employee’s payroll country and the payroll period. Payroll will be held for review if no active country policy applies.</p></div></div>
+          <div className="table-heading"><div><p className="eyebrow">Jurisdiction</p><h2>{editingId ? 'Edit statutory policy' : 'Configure statutory rates'}</h2><p className="muted">Policies are selected automatically from each employee’s payroll country and the payroll period. Payroll will be held for review if no active country policy applies.</p></div></div>
           <form className="stack-form" onSubmit={(event) => void createPolicy(event)}>
             <div className="form-grid">
               <label>Name<input required value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} /></label>
@@ -165,7 +196,7 @@ export function StatutoryPoliciesPage({ organizationId, organizationCountry = ''
             <label className="checkbox"><input type="checkbox" checked={form.tds_enabled} onChange={(event) => setForm({ ...form, tds_enabled: event.target.checked })} /> Enable TDS</label>
             <label>Notes<textarea rows={3} value={form.notes} onChange={(event) => setForm({ ...form, notes: event.target.value })} /></label>
             <div className="directory-actions">
-              <button className="primary" type="submit" disabled={busy}>{busy ? 'Saving…' : editingId ? 'Save draft policy' : 'Create draft policy'}</button>
+              <button className="primary" type="submit" disabled={busy}>{busy ? 'Saving…' : editingId ? 'Save policy changes' : 'Create draft policy'}</button>
               {editingId && <button className="page-button" type="button" disabled={busy} onClick={() => setEditingId(null)}>Cancel</button>}
             </div>
           </form>
@@ -189,8 +220,10 @@ export function StatutoryPoliciesPage({ organizationId, organizationCountry = ''
                   <td>{policy.pt_enabled ? `${policy.pt_amount_minor / 100} PT` : 'PT off'} · {policy.tds_enabled ? `${policy.tds_rate}% TDS` : 'TDS off'}</td>
                   <td><StatusPill value={policy.status} /></td>
                   <td className="directory-actions">
-                    {canManage && policy.status === 'draft' && <button className="page-button" type="button" onClick={() => editPolicy(policy)}>Edit</button>}
+                    {canManage && <button className="page-button" type="button" disabled={busy} onClick={() => editPolicy(policy)}>Edit</button>}
                     {canManage && policy.status === 'draft' && <button className="page-button" type="button" disabled={busy} onClick={() => void activate(policy.id)}>Activate</button>}
+                    {canManage && policy.status !== 'archived' && <button className="page-button" type="button" disabled={busy} onClick={() => void deactivate(policy)}>Deactivate</button>}
+                    {canManage && <button className="page-button" type="button" disabled={busy} onClick={() => void deletePolicy(policy)}>Delete</button>}
                   </td>
                 </tr>
               ))}

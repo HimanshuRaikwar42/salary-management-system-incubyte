@@ -71,6 +71,7 @@ export type PayrollRun = {
   period: string
   run_type: string
   status: string
+  processing?: boolean
   headcount: number
   exception_count: number
   gross_minor: number
@@ -80,6 +81,18 @@ export type PayrollRun = {
   submitted_at?: string | null
   locked_at?: string | null
   actions: { recalculate: boolean; submit: boolean; approve: boolean; lock: boolean; create_payment_batch: boolean }
+}
+export type BackgroundOperation = {
+  id: number
+  organization_id: number
+  operation_type: string
+  status: 'queued' | 'running' | 'completed' | 'failed'
+  resource_type: string | null
+  resource_id: number | null
+  error_message: string | null
+  created_at: string
+  started_at: string | null
+  completed_at: string | null
 }
 export type PayrollItem = {
   id: number
