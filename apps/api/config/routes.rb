@@ -34,10 +34,14 @@ Rails.application.routes.draw do
           post :pay
         end
       end
-      resources :statutory_policies, only: [:index, :show, :create, :update] do
-        member { post :activate }
+      resources :statutory_policies, only: [:index, :show, :create, :update, :destroy] do
+        member do
+          post :activate
+          post :deactivate
+        end
       end
       resources :audit_events, only: [:index]
+      resources :background_operations, only: [:show]
       resources :attendance_imports, only: [:index, :show, :create]
       resources :attendance_records, only: [:index, :create] do
         member do

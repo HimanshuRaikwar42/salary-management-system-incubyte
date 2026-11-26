@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_23_171000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_24_100000) do
   create_table "attendance_imports", force: :cascade do |t|
     t.integer "organization_id", null: false
     t.string "period", null: false
@@ -65,6 +65,25 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_23_171000) do
     t.index ["organization_id", "created_at"], name: "index_audit_events_on_organization_id_and_created_at"
     t.index ["organization_id"], name: "index_audit_events_on_organization_id"
     t.index ["subject_type", "subject_id"], name: "index_audit_events_on_subject_type_and_subject_id"
+  end
+
+  create_table "background_operations", force: :cascade do |t|
+    t.integer "organization_id", null: false
+    t.integer "actor_id"
+    t.string "operation_type", null: false
+    t.integer "status", default: 0, null: false
+    t.string "resource_type"
+    t.bigint "resource_id"
+    t.text "payload"
+    t.text "error_message"
+    t.datetime "started_at"
+    t.datetime "completed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["actor_id"], name: "index_background_operations_on_actor_id"
+    t.index ["organization_id", "created_at"], name: "index_background_operations_on_organization_id_and_created_at"
+    t.index ["organization_id"], name: "index_background_operations_on_organization_id"
+    t.index ["resource_type", "resource_id"], name: "index_background_operations_on_resource_type_and_resource_id"
   end
 
   create_table "employees", force: :cascade do |t|
@@ -207,6 +226,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_23_171000) do
     t.datetime "updated_at", null: false
     t.datetime "submitted_at"
     t.integer "submitted_by_id"
+    t.boolean "processing", default: false, null: false
     t.index ["approved_by_id"], name: "index_payroll_runs_on_approved_by_id"
     t.index ["created_by_id"], name: "index_payroll_runs_on_created_by_id"
     t.index ["organization_id", "period", "run_type"], name: "index_payroll_runs_on_organization_id_and_period_and_run_type", unique: true
@@ -337,6 +357,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_23_171000) do
   add_foreign_key "attendance_records", "organizations"
   add_foreign_key "audit_events", "organizations"
   add_foreign_key "audit_events", "users", column: "actor_id"
+  add_foreign_key "background_operations", "organizations"
+  add_foreign_key "background_operations", "users", column: "actor_id"
   add_foreign_key "employees", "employees", column: "manager_id"
   add_foreign_key "employees", "organizations"
   add_foreign_key "payment_batch_items", "employees"
