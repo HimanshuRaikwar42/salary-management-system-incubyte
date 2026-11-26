@@ -3,6 +3,8 @@
 CI.run do
   step "Setup", "bin/setup --skip-server"
 
+  step "Tests: RSpec", "bundle exec rspec"
+  step "Tests: Minitest", "bin/rails test test/services"
   step "Style: Ruby", "bin/rubocop"
 
   step "Security: Gem audit", "bin/bundler-audit"

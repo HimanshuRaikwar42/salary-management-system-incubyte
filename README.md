@@ -237,7 +237,8 @@ curl -X POST http://localhost:3000/api/v1/payroll_runs \
 ```bash
 cd apps/api
 RAILS_ENV=test bin/rails db:schema:load
-bin/rails test
+bundle exec rspec
+bin/rails test test/services
 ```
 
 ### React checks
