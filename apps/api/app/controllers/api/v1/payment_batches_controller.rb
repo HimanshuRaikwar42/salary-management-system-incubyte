@@ -19,8 +19,15 @@ module Api
 
       def create
         run = payroll_runs.find(params[:payroll_run_id])
-        batch = PaymentBatchService.create!(payroll_run: run, actor: current_user, bank_format: params.fetch(:bank_format, "neft_csv"))
-        render json: batch_json(batch), status: :created
+        raise DomainError, "A payment batch already exists for this payroll run" if PaymentBatch.exists?(payroll_run_id: run.id)
+
+        operation = enqueue_background_operation!(
+          operation_type: "create_payment_batch",
+          organization: run.organization,
+          resource: run,
+          payload: { payroll_run_id: run.id, bank_format: params.fetch(:bank_format, "neft_csv") }
+        )
+        render json: background_operation_json(operation), status: :accepted
       end
 
       def export
@@ -34,12 +41,14 @@ module Api
       end
 
       def pay
-        batch = PaymentBatchService.mark_paid!(
-          find_batch,
-          actor: current_user,
-          payment_reference: params[:payment_reference]
+        batch = find_batch
+        operation = enqueue_background_operation!(
+          operation_type: "mark_payment_batch_paid",
+          organization: batch.organization,
+          resource: batch,
+          payload: { payment_reference: params[:payment_reference] }
         )
-        render json: batch_json(batch)
+        render json: background_operation_json(operation), status: :accepted
       end
 
       private

@@ -30,15 +30,17 @@ module Api
             record
           end
         end
-        import = Attendance::ImportService.call(
+        operation = enqueue_background_operation!(
+          operation_type: "import_attendance",
           organization: scoped_organization,
-          period: params.require(:period),
-          source: params[:source],
-          records: permitted_records,
-          actor: current_user,
-          notes: params[:notes]
+          payload: {
+            period: params.require(:period),
+            source: params[:source],
+            records: permitted_records,
+            notes: params[:notes]
+          }
         )
-        render json: import_json(import), status: :created
+        render json: background_operation_json(operation), status: :accepted
       end
 
       private

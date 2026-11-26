@@ -3,7 +3,7 @@ module Api
     class StatutoryPoliciesController < ApplicationController
       before_action :authenticate_api_user!
       before_action :require_hr!
-      before_action :require_admin!, only: [:create, :update, :activate]
+      before_action :require_admin!, only: [:create, :update, :activate, :deactivate, :destroy]
 
       def index
         policies = StatutoryPolicy.where(organization_id: organization_scope_id).order(effective_from: :desc)
@@ -23,11 +23,38 @@ module Api
 
       def update
         policy = find_policy
-        raise DomainError, "Only draft statutory policies can be edited" unless policy.draft?
-
+        previous_values = policy.attributes.slice(*policy_params.keys)
         policy.update!(policy_params)
-        AuditLogger.record(action: "statutory_policy.updated", actor: current_user, organization: policy.organization, subject: policy)
+        AuditLogger.record(
+          action: "statutory_policy.updated",
+          actor: current_user,
+          organization: policy.organization,
+          subject: policy,
+          metadata: { changes: policy.saved_changes, previous_values: previous_values }
+        )
         render json: policy_json(policy)
+      end
+
+      def deactivate
+        policy = find_policy
+        raise DomainError, "Policy is already deactivated" if policy.archived?
+
+        policy.update!(status: :archived)
+        AuditLogger.record(action: "statutory_policy.deactivated", actor: current_user, organization: policy.organization, subject: policy)
+        render json: policy_json(policy)
+      end
+
+      def destroy
+        policy = find_policy
+        AuditLogger.record(
+          action: "statutory_policy.deleted",
+          actor: current_user,
+          organization: policy.organization,
+          subject: policy,
+          metadata: policy.attributes
+        )
+        policy.destroy!
+        head :no_content
       end
 
       def activate
