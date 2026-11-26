@@ -35,6 +35,7 @@ group :development, :test do
   gem "factory_bot_rails", "~> 6.5"
   gem "rspec-rails", "~> 8.0"
   gem "shoulda-matchers", "~> 6.5"
+
   # See https://guides.rubyonrails.org/debugging_rails_applications.html#debugging-with-the-debug-gem
   gem "debug", platforms: %i[ mri windows ], require: "debug/prelude"
 
@@ -56,6 +57,9 @@ gem "bcrypt", "~> 3.1"
 
 gem "devise", "~> 5.0"
 gem "devise-jwt", "~> 0.13.0"
+
+gem "sidekiq", "~> 7.3"
+gem "connection_pool", "< 3.0"
 
 gem "prawn", "~> 2.5"
 gem "prawn-table", "~> 0.2.2"
