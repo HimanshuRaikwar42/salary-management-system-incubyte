@@ -8,6 +8,7 @@ Ruby on Rails JSON API for the payroll application.
 - Bundler
 - SQLite for development/test
 - PostgreSQL for production
+- Redis for background jobs
 
 ## Setup
 
@@ -17,6 +18,7 @@ bin/rails db:prepare
 ```
 
 Development and test use SQLite. Production uses PostgreSQL through `DATABASE_URL`.
+Development and production run Sidekiq through Active Job; test uses the Rails test queue adapter.
 
 ## Seed data
 
@@ -46,6 +48,15 @@ bin/rails server
 
 The API listens on `http://localhost:3000` by default.
 
+Start Redis and a Sidekiq worker in separate terminals for background payroll, payment, and attendance-import work:
+
+```bash
+redis-server
+REDIS_URL=redis://127.0.0.1:6379/0 bin/jobs
+```
+
+Set `REDIS_URL` to the managed/private Redis connection string in production. The deployment config runs `bin/jobs` as a separate worker process. Payroll preparation, recalculation, payroll locking/payslip creation, payment batch creation/settlement, and attendance imports return a queued operation ID; clients can poll `GET /api/v1/background_operations/:id` for queued, running, completed, or failed status.
+
 Development demo accounts use password `Password123!`:
 
 - `superadmin@example.com` — Super Admin
@@ -63,10 +74,11 @@ curl http://localhost:3000/api/v1/health
 
 ```bash
 RAILS_ENV=test bin/rails db:schema:load
-bin/rails test
+bundle exec rspec
+bin/rails test test/services
 ```
 
-The API tests cover login/roles, organization-scoped employee pagination, payroll lifecycle and exception recalculation, attendance imports, statutory policy activation, payslip PDFs, bank export, and payment settlement.
+RSpec model and request specs use FactoryBot for data setup and Shoulda Matchers for common model assertions. They cover login/roles, organization-scoped employee pagination, payroll lifecycle and exception recalculation, attendance imports, statutory policy activation, payslip PDFs, bank export, and payment settlement. Minitest remains in use for service tests.
 
 ## Development configuration
 
@@ -77,6 +89,8 @@ FRONTEND_ORIGIN=http://localhost:5173 bin/rails server
 ```
 
 If `FRONTEND_ORIGIN` is omitted, the API allows `http://localhost:5173` by default.
+
+Authorization roles and shared role-level permissions are defined in CanCanCan's `Ability` class. Organization-specific record scoping remains enforced by each API query.
 
 Authenticate with:
 
@@ -143,6 +157,7 @@ POST /api/v1/payroll_runs/:id/submit
 POST /api/v1/payroll_runs/:id/approve
 POST /api/v1/payroll_runs/:id/lock
 GET  /api/v1/payroll_runs/:id?page=1&per_page=25
+GET  /api/v1/background_operations/:id
 POST /api/v1/organizations
 POST /api/v1/users
 POST /api/v1/employees
@@ -168,6 +183,8 @@ POST /api/v1/payment_batches/:id/pay
 ```
 
 `POST /api/v1/attendance_records` accepts employee-submitted `period` (`YYYY-MM`), `present_days`, `lop_days`, and optional `compoff_days`. The authenticated Employee account determines the employee and organization. `POST /api/v1/attendance_records/:id/reject` requires a `review_notes` reason.
+
+Payroll preparation/recalculation, payroll locking, attendance imports, payment batch creation, and payment settlement return `202 Accepted` with a background operation ID. Poll the operation endpoint for completion or a user-safe failure message before assuming the work has finished.
 
 ## Production
 
