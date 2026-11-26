@@ -1,27 +1,37 @@
-require "test_helper"
+require "rails_helper"
 
-class Api::V1::AdministrationTest < ActionDispatch::IntegrationTest
-  setup do
-    @organization = Organization.create!(
+RSpec.describe "Administration API", type: :request do
+  let(:organization) do
+    create(
+      :organization,
       name: "Administration Org #{SecureRandom.hex(4)}",
       country_code: "IN",
       default_currency: "INR"
     )
-    @super_admin = User.create!(
+  end
+  let(:super_admin) do
+    create(
+      :user,
       email: "superadmin-#{SecureRandom.hex(4)}@example.com",
       password: "Password123!",
       password_confirmation: "Password123!",
       role: :super_admin
     )
-    @admin = User.create!(
-      organization: @organization,
+  end
+  let(:admin) do
+    create(
+      :user,
+      organization: organization,
       email: "admin-#{SecureRandom.hex(4)}@example.com",
       password: "Password123!",
       password_confirmation: "Password123!",
       role: :admin
     )
-    @hr = User.create!(
-      organization: @organization,
+  end
+  let(:hr) do
+    create(
+      :user,
+      organization: organization,
       email: "hr-#{SecureRandom.hex(4)}@example.com",
       password: "Password123!",
       password_confirmation: "Password123!",
@@ -29,8 +39,8 @@ class Api::V1::AdministrationTest < ActionDispatch::IntegrationTest
     )
   end
 
-  test "super admin creates organizations and provisions organization admins" do
-    headers = login(@super_admin)
+  it "allows super admins to create organizations and provision organization admins" do
+    headers = login(super_admin)
     post "/api/v1/organizations", params: {
       name: "New Country Operations",
       legal_name: "New Country Operations Ltd",
@@ -40,7 +50,7 @@ class Api::V1::AdministrationTest < ActionDispatch::IntegrationTest
       email: "payroll@example.co.uk"
     }, headers: headers, as: :json
 
-    assert_response :created
+    expect(response).to have_http_status(:created)
     organization_id = response.parsed_body.fetch("id")
     post "/api/v1/users", params: {
       organization_id: organization_id,
@@ -49,43 +59,44 @@ class Api::V1::AdministrationTest < ActionDispatch::IntegrationTest
       password: "SecurePass123!"
     }, headers: headers, as: :json
 
-    assert_response :created
-    assert_equal organization_id, response.parsed_body.fetch("organization_id")
-    assert_equal "admin", response.parsed_body.fetch("role")
+    expect(response).to have_http_status(:created)
+    expect(response.parsed_body.fetch("organization_id")).to eq(organization_id)
+    expect(response.parsed_body.fetch("role")).to eq("admin")
   end
 
-  test "organization admins can create HR users but cannot create other organizations or admins" do
-    headers = login(@admin)
+  it "allows organization admins to create HR users but not organizations or other admins" do
+    headers = login(admin)
     post "/api/v1/users", params: {
-      organization_id: @organization.id,
+      organization_id: organization.id,
       email: "new-hr@example.com",
       role: "hr",
       password: "SecurePass123!"
     }, headers: headers, as: :json
 
-    assert_response :created
-    assert_equal @organization.id, response.parsed_body.fetch("organization_id")
+    expect(response).to have_http_status(:created)
+    expect(response.parsed_body.fetch("organization_id")).to eq(organization.id)
 
     post "/api/v1/users", params: {
-      organization_id: @organization.id,
+      organization_id: organization.id,
       email: "unapproved-admin@example.com",
       role: "admin",
       password: "SecurePass123!"
     }, headers: headers, as: :json
 
-    assert_response :conflict
+    expect(response).to have_http_status(:conflict)
     post "/api/v1/organizations", params: {
       name: "Blocked Organization",
       country_code: "US",
       default_currency: "USD"
     }, headers: headers, as: :json
 
-    assert_response :forbidden
+    expect(response).to have_http_status(:forbidden)
   end
 
-  test "organization admins can provision an employee login linked to an active employee" do
-    employee = Employee.create!(
-      organization: @organization,
+  it "allows organization admins to provision an employee login linked to an active employee" do
+    employee = create(
+      :employee,
+      organization: organization,
       employee_number: "EMP-SELF-01",
       first_name: "Sam",
       last_name: "Employee",
@@ -95,22 +106,22 @@ class Api::V1::AdministrationTest < ActionDispatch::IntegrationTest
     )
 
     post "/api/v1/users", params: {
-      organization_id: @organization.id,
+      organization_id: organization.id,
       employee_id: employee.id,
       email: employee.email,
       role: "employee",
       password: "SecurePass123!"
-    }, headers: login(@admin), as: :json
+    }, headers: login(admin), as: :json
 
-    assert_response :created
-    assert_equal "employee", response.parsed_body.fetch("role")
-    assert_equal employee.id, response.parsed_body.fetch("employee_id")
+    expect(response).to have_http_status(:created)
+    expect(response.parsed_body.fetch("role")).to eq("employee")
+    expect(response.parsed_body.fetch("employee_id")).to eq(employee.id)
   end
 
-  test "HR can create and update employees and view payroll-ready employee details" do
-    headers = login(@hr)
+  it "allows HR to manage employees and view payroll-ready employee details" do
+    headers = login(hr)
     post "/api/v1/employees", params: {
-      organization_id: @organization.id,
+      organization_id: organization.id,
       employee_number: "EMP-DETAIL-01",
       first_name: "Katherine",
       last_name: "Johnson",
@@ -131,62 +142,55 @@ class Api::V1::AdministrationTest < ActionDispatch::IntegrationTest
       }
     }, headers: headers, as: :json
 
-    assert_response :created
+    expect(response).to have_http_status(:created)
     employee_id = response.parsed_body.fetch("id")
-    assert_equal "GB", response.parsed_body.fetch("country_code")
+    expect(response.parsed_body.fetch("country_code")).to eq("GB")
 
     get "/api/v1/employees/#{employee_id}", headers: headers
 
-    assert_response :success
-    assert_equal "Engineering", response.parsed_body.fetch("department")
-    assert_equal "********9012", response.parsed_body.dig("salary_profile", "account_number_masked")
-    assert_equal @organization.name, response.parsed_body.dig("organization", "name")
+    expect(response).to have_http_status(:ok)
+    expect(response.parsed_body.fetch("department")).to eq("Engineering")
+    expect(response.parsed_body.dig("salary_profile", "account_number_masked")).to eq("********9012")
+    expect(response.parsed_body.dig("organization", "name")).to eq(organization.name)
 
-    post "/api/v1/employees/#{employee_id}/verify_payroll_profile", headers: login(@admin), as: :json
-    assert_response :success
-    assert_equal "verified", response.parsed_body.fetch("status")
+    post "/api/v1/employees/#{employee_id}/verify_payroll_profile", headers: login(admin), as: :json
+    expect(response).to have_http_status(:ok)
+    expect(response.parsed_body.fetch("status")).to eq("verified")
 
     patch "/api/v1/employees/#{employee_id}", params: {
       designation: "Senior Analyst",
       salary_profile: { ifsc: "BANK0009999" }
     }, headers: headers, as: :json
-    assert_response :success
-    assert_equal "Senior Analyst", response.parsed_body.fetch("designation")
-    assert_equal "onboarding", @organization.employees.find(employee_id).salary_profile.status
+    expect(response).to have_http_status(:ok)
+    expect(response.parsed_body.fetch("designation")).to eq("Senior Analyst")
+    expect(organization.employees.find(employee_id).salary_profile.status).to eq("onboarding")
 
     delete "/api/v1/employees/#{employee_id}", headers: headers
-    assert_response :success
-    assert_equal "separated", response.parsed_body.fetch("employment_status")
+    expect(response).to have_http_status(:ok)
+    expect(response.parsed_body.fetch("employment_status")).to eq("separated")
   end
 
-  test "deactivated users cannot use a previously issued token" do
-    hr_headers = login(@hr)
-    delete "/api/v1/users/#{@hr.id}", headers: login(@admin)
+  it "rejects tokens belonging to deactivated users" do
+    hr_headers = login(hr)
+    delete "/api/v1/users/#{hr.id}", headers: login(admin)
 
-    assert_response :success
+    expect(response).to have_http_status(:ok)
     get "/api/v1/me", headers: hr_headers
 
-    assert_response :unauthorized
-    assert_equal "account_inactive", response.parsed_body.dig("error", "code")
+    expect(response).to have_http_status(:unauthorized)
+    expect(response.parsed_body.dig("error", "code")).to eq("account_inactive")
   end
 
-  test "HR cannot manage organizations or user access" do
-    headers = login(@hr)
+  it "prevents HR from managing organizations or user access" do
+    headers = login(hr)
     get "/api/v1/users", headers: headers
-    assert_response :forbidden
+    expect(response).to have_http_status(:forbidden)
+
     post "/api/v1/organizations", params: {
       name: "Blocked Organization",
       country_code: "US",
       default_currency: "USD"
     }, headers: headers, as: :json
-    assert_response :forbidden
-  end
-
-  private
-
-  def login(user)
-    post "/api/v1/login", params: { email: user.email, password: "Password123!" }, as: :json
-    token = response.parsed_body.fetch(:token)
-    { "Authorization" => "Bearer " + token }
+    expect(response).to have_http_status(:forbidden)
   end
 end
