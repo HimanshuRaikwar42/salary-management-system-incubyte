@@ -14,12 +14,12 @@ class ApplicationController < ActionController::API
 
   def authorize_super_admin!
     authenticate_api_user!
-    render json: { error: { code: "forbidden", message: "Super administrator access required" } }, status: :forbidden unless current_user.super_admin?
+    authorize_api_access!(:super_admin_access, "Super administrator access required")
   end
 
   def authorize_admin!
     authenticate_api_user!
-    render json: { error: { code: "forbidden", message: "Administrator or HR access required" } }, status: :forbidden unless current_user.admin? || current_user.super_admin?
+    authorize_api_access!(:admin_access, "Administrator or HR access required")
   end
 
   def authorize_hr_or_higher!
@@ -44,26 +44,57 @@ class ApplicationController < ActionController::API
   end
 
   def require_hr!
-    return if current_user.hr? || current_user.admin? || current_user.super_admin?
-
-    render json: { error: { code: "forbidden", message: "HR or higher access required" } }, status: :forbidden
+    authorize_api_access!(:hr_access, "HR or higher access required")
   end
 
   def require_employee!
-    return if current_user.employee? && current_user.employee&.active?
-
-    render json: { error: { code: "forbidden", message: "An active employee account is required" } }, status: :forbidden
+    authorize_api_access!(:employee_self_service, "An active employee account is required")
   end
 
   def require_admin!
-    return if current_user.admin? || current_user.super_admin?
-
-    render json: { error: { code: "forbidden", message: "Administrator or super administrator access required" } }, status: :forbidden
+    authorize_api_access!(:admin_access, "Administrator or super administrator access required")
   end
 
   def require_super_admin!
-    return if current_user.super_admin?
+    authorize_api_access!(:super_admin_access, "Super administrator access required")
+  end
 
-    render json: { error: { code: "forbidden", message: "Super administrator access required" } }, status: :forbidden
+  def authorize_api_access!(action, message)
+    authorize! action, :api
+  rescue CanCan::AccessDenied
+    render json: { error: { code: "forbidden", message: message } }, status: :forbidden
+  end
+
+  def enqueue_background_operation!(operation_type:, organization:, actor: current_user, resource: nil, payload: {})
+    if resource && BackgroundOperation.active.exists?(
+      organization: organization,
+      resource: resource,
+      operation_type: operation_type
+    )
+      raise DomainError, "This operation is already in progress"
+    end
+
+    BackgroundOperation.enqueue!(
+      operation_type: operation_type,
+      organization: organization,
+      actor: actor,
+      resource: resource,
+      payload: payload
+    )
+  end
+
+  def background_operation_json(operation)
+    {
+      id: operation.id,
+      organization_id: operation.organization_id,
+      operation_type: operation.operation_type,
+      status: operation.status,
+      resource_type: operation.resource_type,
+      resource_id: operation.resource_id,
+      error_message: operation.error_message,
+      created_at: operation.created_at,
+      started_at: operation.started_at,
+      completed_at: operation.completed_at
+    }
   end
 end
