@@ -22,19 +22,39 @@ Development and production run Sidekiq through Active Job; test uses the Rails t
 
 ## Seed data
 
-Load a small local dataset:
+The application provides repeatable seed profiles. Every profile resets the `ACME Global` demo organization and recreates only that organization's demo payroll data before inserting the requested profile.
 
-```bash
-bin/rails runner 'load Rails.root.join("db/seed_small.rb")'
-```
+| Profile | Command | Employees | Profiles and salary structures | Demo users | Statutory policies |
+|---|---|---:|---:|---:|---:|
+| Small | `bin/rails seed:profile:small` | 1,000 | 1,000 each | 3 | 1 |
+| Medium | `bin/rails seed:profile:medium` | 5,000 | 5,000 each | 3 | 1 |
+| Large | `bin/rails seed:profile:large` | 10,000 | 10,000 each | 3 | 1 |
 
-Load the 10,000-employee dataset:
+The default `bin/rails db:seed` command uses the large profile:
 
 ```bash
 bin/rails db:seed
 ```
 
-Reset and reseed development data:
+Or select a profile explicitly:
+
+```bash
+bin/rails seed:profile:small
+bin/rails seed:profile:medium
+bin/rails seed:profile:large
+```
+
+The seed implementation is in [db/seed_profiles.rb](db/seed_profiles.rb), with Rails tasks in [lib/tasks/seed_profiles.rake](lib/tasks/seed_profiles.rake). Running a profile repeatedly replaces the previous ACME employee, profile, structure, policy, and demo-user seed records. It does not clear unrelated organizations in the database.
+
+Each employee receives a verified salary profile and active 2024 salary structure. Payroll values vary deterministically from the employee index. The seed creates one active US statutory policy and three demo users:
+
+- `superadmin@example.com` — Super Admin
+- `admin@example.com` — Admin
+- `hr@example.com` — HR
+
+The password for all three demo users is `Password123!`.
+
+Resetting the complete database is also available:
 
 ```bash
 bin/rails db:drop db:prepare db:seed

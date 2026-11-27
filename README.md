@@ -41,27 +41,42 @@ The API database is initialized with SQLite in `apps/api/db/development.sqlite3`
 
 ## Load seed data
 
-### Small development dataset
+The API provides repeatable seed profiles for UI, API, pagination, and payroll-load testing:
 
-A 100-employee dataset is available for local UI and API development:
+| Profile | Command | Employees |
+|---|---|---:|
+| Small | `cd apps/api && bin/rails seed:profile:small` | 1,000 |
+| Medium | `cd apps/api && bin/rails seed:profile:medium` | 5,000 |
+| Large | `cd apps/api && bin/rails seed:profile:large` | 10,000 |
 
-```bash
-cd apps/api
-bin/rails runner 'load Rails.root.join("db/seed_small.rb")'
-```
-
-### 10,000-employee dataset
-
-To load the assessment-scale employee dataset:
+The default `db:seed` command loads the large profile:
 
 ```bash
 cd apps/api
 bin/rails db:seed
 ```
 
-This creates 10,000 employees, salary profiles, and active salary structures. Reseeding does not clear existing employee data; use a clean database before a full seed if needed:
+Each profile replaces only the existing `ACME Global` demo organization and recreates:
+
+- one active organization;
+- the selected employee count;
+- one verified, active salary profile per employee;
+- one active salary structure per employee;
+- one active US statutory policy;
+- Super Admin, Admin, and HR demo users.
+
+Running profiles repeatedly is safe. It does not delete unrelated organizations or their data.
+
+Development demo credentials, password `Password123!`:
+
+- `superadmin@example.com`
+- `admin@example.com`
+- `hr@example.com`
+
+To reset the entire local database and load the large profile:
 
 ```bash
+cd apps/api
 bin/rails db:drop db:prepare db:seed
 ```
 
