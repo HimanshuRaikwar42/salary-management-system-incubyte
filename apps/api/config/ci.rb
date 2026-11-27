@@ -5,7 +5,7 @@ CI.run do
 
   step "Tests: RSpec", "bundle exec rspec"
   step "Tests: Minitest", "bin/rails test test/services"
-  step "Style: Ruby", "bin/rubocop"
+  step "Style: Ruby", "bin/rubocop --force-exclusion"
 
   step "Security: Gem audit", "bin/bundler-audit"
   step "Security: Brakeman code analysis", "bin/brakeman --quiet --no-pager --exit-on-warn --exit-on-error"

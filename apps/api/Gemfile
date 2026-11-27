@@ -49,9 +49,10 @@ group :development, :test do
   gem "rubocop-rails-omakase", require: false
 end
 
-gem "sqlite3", "~> 2.10", :groups => [:development, :test]
+gem "sqlite3", "~> 2.10", groups: [ :development, :test ]
 
 gem "rack-cors", "~> 3.0"
+gem "pagy", "~> 43.0"
 
 gem "bcrypt", "~> 3.1"
 
