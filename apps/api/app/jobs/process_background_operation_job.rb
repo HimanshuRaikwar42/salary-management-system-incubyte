@@ -1,6 +1,8 @@
 class ProcessBackgroundOperationJob < ApplicationJob
   queue_as :default
-  sidekiq_options retry: false
+  sidekiq_options retry: 5
+
+  discard_on DomainError
 
   def perform(operation_id)
     operation = BackgroundOperation.find(operation_id)

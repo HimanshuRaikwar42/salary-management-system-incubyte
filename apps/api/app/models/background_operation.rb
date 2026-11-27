@@ -9,19 +9,29 @@ class BackgroundOperation < ApplicationRecord
 
   validates :operation_type, presence: true
 
-  scope :active, -> { where(status: [:queued, :running]) }
+  scope :active, -> { where(status: [ :queued, :running ]) }
 
   def self.enqueue!(operation_type:, organization:, actor:, resource: nil, payload: {})
-    operation = create!(
-      operation_type: operation_type,
-      organization: organization,
-      actor: actor,
-      resource: resource,
-      payload: payload
-    )
+    operation = nil
+    organization.with_lock do
+      if resource && active.where(organization: organization, resource: resource, operation_type: operation_type).exists?
+        raise DomainError, "This operation is already in progress"
+      end
+
+      operation = create!(
+        operation_type: operation_type,
+        organization: organization,
+        actor: actor,
+        resource: resource,
+        payload: payload
+      )
+    end
+
     ProcessBackgroundOperationJob.perform_later(operation.id)
     operation
   rescue StandardError => error
+    raise if error.is_a?(DomainError)
+
     operation&.update!(status: :failed, error_message: "Unable to queue this operation. Confirm that the job queue is available and try again.")
     raise
   end

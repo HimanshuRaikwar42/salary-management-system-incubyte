@@ -15,7 +15,7 @@ class CreateBackgroundOperations < ActiveRecord::Migration[8.1]
     end
     add_column :payroll_runs, :processing, :boolean, null: false, default: false
 
-    add_index :background_operations, [:organization_id, :created_at]
-    add_index :background_operations, [:resource_type, :resource_id]
+    add_index :background_operations, [ :organization_id, :created_at ]
+    add_index :background_operations, [ :resource_type, :resource_id ]
   end
 end

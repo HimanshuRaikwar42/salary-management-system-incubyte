@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_24_100000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_25_163000) do
   create_table "attendance_imports", force: :cascade do |t|
     t.integer "organization_id", null: false
     t.string "period", null: false
@@ -82,6 +82,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_24_100000) do
     t.datetime "updated_at", null: false
     t.index ["actor_id"], name: "index_background_operations_on_actor_id"
     t.index ["organization_id", "created_at"], name: "index_background_operations_on_organization_id_and_created_at"
+    t.index ["organization_id", "resource_type", "resource_id", "operation_type"], name: "idx_unique_active_background_operations", unique: true, where: "status IN (0, 1)"
     t.index ["organization_id"], name: "index_background_operations_on_organization_id"
     t.index ["resource_type", "resource_id"], name: "index_background_operations_on_resource_type_and_resource_id"
   end
