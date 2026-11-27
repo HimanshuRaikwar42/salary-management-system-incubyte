@@ -6,7 +6,10 @@ module Api
 
       def index
         imports = AttendanceImport.where(organization_id: organization_scope_id).order(created_at: :desc)
-        render json: imports.map { |record| import_json(record) }
+        _, records = paginated(imports)
+        return if performed?
+
+        render json: records.map { |record| import_json(record) }
       end
 
       def show

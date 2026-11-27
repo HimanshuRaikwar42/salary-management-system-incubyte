@@ -5,10 +5,13 @@ module Api
       before_action :require_admin!
 
       def index
-        scope = User.includes(:organization).order(:email)
+        scope = User.includes(:organization, :employee).order(:email)
         scope = scope.where(organization_id: current_user.organization_id) unless current_user.super_admin?
         scope = scope.where(organization_id: params[:organization_id]) if current_user.super_admin? && params[:organization_id].present?
-        render json: scope.map { |user| user_json(user) }
+        _, records = paginated(scope)
+        return if performed?
+
+        render json: records.map { |user| user_json(user) }
       end
 
       def create
@@ -90,7 +93,7 @@ module Api
 
       def manageable_user
         scope = User.where.not(role: User.roles.fetch("super_admin"))
-        scope = scope.where(organization_id: current_user.organization_id, role: [User.roles.fetch("hr"), User.roles.fetch("employee")]) unless current_user.super_admin?
+        scope = scope.where(organization_id: current_user.organization_id, role: [ User.roles.fetch("hr"), User.roles.fetch("employee") ]) unless current_user.super_admin?
         scope.find(params[:id])
       end
 

@@ -3,11 +3,14 @@ module Api
     class PaymentBatchesController < ApplicationController
       before_action :authenticate_api_user!
       before_action :require_hr!
-      before_action :require_admin!, only: [:create, :export, :pay]
+      before_action :require_admin!, only: [ :create, :export, :pay ]
 
       def index
         batches = PaymentBatch.includes(:payroll_run).where(organization_id: organization_scope_id).order(created_at: :desc)
-        render json: batches.map { |batch| batch_json(batch) }
+        _, records = paginated(batches)
+        return if performed?
+
+        render json: records.map { |batch| batch_json(batch) }
       end
 
       def show

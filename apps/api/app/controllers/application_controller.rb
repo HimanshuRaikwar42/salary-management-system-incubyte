@@ -1,5 +1,6 @@
 class ApplicationController < ActionController::API
   include ApiErrorHandling
+  include Pagy::Method
 
   private
 
@@ -65,15 +66,34 @@ class ApplicationController < ActionController::API
     render json: { error: { code: "forbidden", message: message } }, status: :forbidden
   end
 
-  def enqueue_background_operation!(operation_type:, organization:, actor: current_user, resource: nil, payload: {})
-    if resource && BackgroundOperation.active.exists?(
-      organization: organization,
-      resource: resource,
-      operation_type: operation_type
-    )
-      raise DomainError, "This operation is already in progress"
-    end
+  def paginated(scope, default_per_page: 25)
+    page = Integer(params.fetch(:page, "1"), 10)
+    per_page = Integer(params.fetch(:per_page, default_per_page.to_s), 10)
+    raise ArgumentError, "invalid pagination" unless page.positive? && per_page.positive? && per_page <= 100
 
+    pagy, records = pagy(:offset, scope, page: page, limit: per_page)
+    [ pagy, records ]
+  rescue ArgumentError
+    render json: { error: { code: "invalid_pagination", message: "Page must be positive and per_page must be between 1 and 100" } }, status: :bad_request
+    [ nil, [] ]
+  end
+
+  def pagination_meta(pagy)
+    return nil unless pagy
+
+    { page: pagy.page, per_page: pagy.limit, total: pagy.count, total_pages: pagy.last }
+  end
+
+  def paginate(scope, default_per_page: 25)
+    pagy, records = paginated(scope, default_per_page: default_per_page)
+    response.headers["X-Page"] = pagy.page.to_s if pagy
+    response.headers["X-Per-Page"] = pagy.limit.to_s if pagy
+    response.headers["X-Total"] = pagy.count.to_s if pagy
+    response.headers["X-Total-Pages"] = pagy.last.to_s if pagy
+    records
+  end
+
+  def enqueue_background_operation!(operation_type:, organization:, actor: current_user, resource: nil, payload: {})
     BackgroundOperation.enqueue!(
       operation_type: operation_type,
       organization: organization,

@@ -3,12 +3,15 @@ module Api
     class PayrollRunsController < ApplicationController
       before_action :authenticate_api_user!
       before_action :require_hr!
-      before_action :require_admin!, only: [:approve, :lock]
+      before_action :require_admin!, only: [ :approve, :lock ]
 
       def index
         runs = PayrollRun.where(organization_id: organization_scope_id).order(created_at: :desc)
-        exception_counts = PayrollItem.where(payroll_run_id: runs.map(&:id), status: :exception).group(:payroll_run_id).count
-        render json: runs.map { |run| payroll_run_json(run, exception_count: exception_counts[run.id] || 0) }
+        _, records = paginated(runs)
+        return if performed?
+
+        exception_counts = PayrollItem.where(payroll_run_id: records.map(&:id), status: :exception).group(:payroll_run_id).count
+        render json: records.map { |run| payroll_run_json(run, exception_count: exception_counts[run.id] || 0) }
       end
 
       def show

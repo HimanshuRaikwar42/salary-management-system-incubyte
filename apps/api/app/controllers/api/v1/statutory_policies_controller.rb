@@ -3,12 +3,15 @@ module Api
     class StatutoryPoliciesController < ApplicationController
       before_action :authenticate_api_user!
       before_action :require_hr!
-      before_action :require_admin!, only: [:create, :update, :activate, :deactivate, :destroy]
+      before_action :require_admin!, only: [ :create, :update, :activate, :deactivate, :destroy ]
 
       def index
         policies = StatutoryPolicy.where(organization_id: organization_scope_id).order(effective_from: :desc)
         policies = policies.where(country_code: params[:country_code].to_s.upcase) if params[:country_code].present?
-        render json: policies.map { |policy| policy_json(policy) }
+        _, records = paginated(policies)
+        return if performed?
+
+        render json: records.map { |policy| policy_json(policy) }
       end
 
       def show
@@ -74,7 +77,7 @@ module Api
           active_policies.find_each do |existing|
             existing.update!(
               status: :archived,
-              effective_to: [existing.effective_to, policy.effective_from - 1.day].compact.min
+              effective_to: [ existing.effective_to, policy.effective_from - 1.day ].compact.min
             )
           end
           policy.update!(status: :active)

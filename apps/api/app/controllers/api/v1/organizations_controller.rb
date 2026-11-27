@@ -2,13 +2,16 @@ module Api
   module V1
     class OrganizationsController < ApplicationController
       before_action :authenticate_api_user!
-      before_action :require_super_admin!, except: [:index, :show]
+      before_action :require_super_admin!, except: [ :index, :show ]
 
       def index
         organizations = current_user.super_admin? ? Organization.all : Organization.where(id: current_user.organization_id)
         organizations = organizations.active unless params[:include_archived] == "true"
         organizations = organizations.order(:name)
-        render json: organizations.map { |organization| organization_json(organization) }
+        _, records = paginated(organizations)
+        return if performed?
+
+        render json: records.map { |organization| organization_json(organization) }
       end
 
       def show
