@@ -23,7 +23,16 @@ class PayslipPdfService
   end
 
   def render
-    pdf = Prawn::Document.new(page_size: "A4", margin: [34, 42, 38, 42], compress: false)
+    pdf = Prawn::Document.new(page_size: "A4", margin: [ 34, 42, 38, 42 ], compress: false)
+    font_path = Rails.root.join("app/assets/fonts/DejaVuSans.ttf")
+    bold_font_path = Rails.root.join("app/assets/fonts/DejaVuSans-Bold.ttf")
+    pdf.font_families.update(
+      "UnicodeSans" => {
+        normal: font_path.to_s,
+        bold: bold_font_path.to_s
+      }
+    )
+    pdf.font("UnicodeSans")
     draw_header(pdf)
     draw_employee_details(pdf)
     draw_payroll_tables(pdf)
@@ -39,15 +48,15 @@ class PayslipPdfService
     width = pdf.bounds.width
     top = pdf.cursor
     pdf.fill_color(PALE_BLUE)
-    pdf.fill_rectangle([0, top], 58, 58)
+    pdf.fill_rectangle([ 0, top ], 58, 58)
     pdf.stroke_color(BLUE)
     pdf.line_width(1.2)
-    pdf.stroke_rectangle([0, top], 58, 58)
+    pdf.stroke_rectangle([ 0, top ], 58, 58)
     initials = @organization["name"].to_s.split.filter_map { |part| part[0] }.first(2).join.upcase
     pdf.fill_color(BLUE)
-    pdf.draw_text(initials.presence || "CO", at: [10, top - 35], size: 20, style: :bold)
+    pdf.draw_text(initials.presence || "CO", at: [ 10, top - 35 ], size: 20, style: :bold)
 
-    pdf.bounding_box([70, top], width: width - 70, height: 66) do
+    pdf.bounding_box([ 70, top ], width: width - 70, height: 66) do
       pdf.fill_color(NAVY)
       pdf.text fit(@organization["name"], 40), size: 18, style: :bold, align: :right
       pdf.fill_color(MUTED)
@@ -66,12 +75,12 @@ class PayslipPdfService
 
   def draw_employee_details(pdf)
     details = [
-      ["Month", period_label],
-      ["Employee Name", employee_name],
-      ["Employee ID", @employee["employee_number"]],
-      ["Department", @employee["department"]],
-      ["Designation", @employee["designation"]],
-      [pay_date_label, pay_date.strftime("%d %b %Y")]
+      [ "Month", period_label ],
+      [ "Employee Name", employee_name ],
+      [ "Employee ID", @employee["employee_number"] ],
+      [ "Department", @employee["department"] ],
+      [ "Designation", @employee["designation"] ],
+      [ pay_date_label, pay_date.strftime("%d %b %Y") ]
     ]
     rows = details.map do |label, value|
       [
@@ -79,11 +88,11 @@ class PayslipPdfService
         { content: ": #{display(value)}", text_color: TEXT }
       ]
     end
-    pdf.table(rows, column_widths: [100, 250], cell_style: { size: 8, padding: [2, 3], borders: [] }) do |table|
+    pdf.table(rows, column_widths: [ 100, 250 ], cell_style: { size: 8, padding: [ 2, 3 ], borders: [] }) do |table|
       table.columns(0).font_style = :bold
     end
 
-    pdf.bounding_box([pdf.bounds.width - 92, pdf.cursor + 91], width: 92, height: 87) do
+    pdf.bounding_box([ pdf.bounds.width - 92, pdf.cursor + 91 ], width: 92, height: 87) do
       pdf.fill_color(MUTED)
       pdf.text "COUNTRY", size: 7, style: :bold, align: :right
       pdf.fill_color(NAVY)
@@ -108,21 +117,21 @@ class PayslipPdfService
 
   def draw_payroll_tables(pdf)
     earnings = [
-      ["Basic Salary", @trace["basic_minor"]],
-      ["Housing Allowance", @trace["hra_minor"]]
+      [ "Basic Salary", @trace["basic_minor"] ],
+      [ "Housing Allowance", @trace["hra_minor"] ]
     ]
     draw_table(pdf, "EARNINGS", earnings, "Total Earnings", @payslip.gross_minor)
     deductions = [
-      ["Provident Fund", @trace["employee_pf_minor"]],
-      ["Employee ESIC", @trace["employee_esic_minor"]],
-      ["Professional Tax", @trace["pt_minor"]],
-      ["Income Tax (TDS)", @trace["tds_minor"]]
+      [ "Provident Fund", @trace["employee_pf_minor"] ],
+      [ "Employee ESIC", @trace["employee_esic_minor"] ],
+      [ "Professional Tax", @trace["pt_minor"] ],
+      [ "Income Tax (TDS)", @trace["tds_minor"] ]
     ]
     draw_table(pdf, "DEDUCTIONS", deductions, "Total Deductions", @payslip.deductions_minor)
 
     contributions = [
-      ["Employer Provident Fund", @trace["employer_pf_minor"]],
-      ["Employer ESIC", @trace["employer_esic_minor"]]
+      [ "Employer Provident Fund", @trace["employer_pf_minor"] ],
+      [ "Employer ESIC", @trace["employer_esic_minor"] ]
     ].reject { |_label, amount| amount.to_i.zero? }
     return if contributions.empty?
 
@@ -131,9 +140,9 @@ class PayslipPdfService
     pdf.text "EMPLOYER CONTRIBUTIONS", size: 8, style: :bold
     pdf.move_down(3)
     pdf.table(
-      [["Description", "Amount (#{@payslip.currency})"], *contributions.map { |label, amount| [label, format_money(amount)] }],
-      column_widths: [pdf.bounds.width - 150, 150],
-      cell_style: { size: 8, padding: [5, 6], borders: [:bottom], border_color: RULE }
+      [ [ "Description", "Amount (#{@payslip.currency})" ], *contributions.map { |label, amount| [ label, format_money(amount) ] } ],
+      column_widths: [ pdf.bounds.width - 150, 150 ],
+      cell_style: { size: 8, padding: [ 5, 6 ], borders: [ :bottom ], border_color: RULE }
     ) do |table|
       table.row(0).background_color = BLUE
       table.row(0).text_color = "FFFFFF"
@@ -148,21 +157,21 @@ class PayslipPdfService
     pdf.text title, size: 9, style: :bold
     pdf.move_down(4)
     data = [
-      ["Description", "Amount (#{@payslip.currency})"],
-      *rows.map { |label, amount| [label, format_money(amount)] },
-      [total_label, format_money(total_minor)]
+      [ "Description", "Amount (#{@payslip.currency})" ],
+      *rows.map { |label, amount| [ label, format_money(amount) ] },
+      [ total_label, format_money(total_minor) ]
     ]
-    pdf.table(data, column_widths: [pdf.bounds.width - 150, 150], cell_style: { size: 8, padding: [5, 6] }) do |table|
+    pdf.table(data, column_widths: [ pdf.bounds.width - 150, 150 ], cell_style: { size: 8, padding: [ 5, 6 ] }) do |table|
       table.row(0).background_color = BLUE
       table.row(0).text_color = "FFFFFF"
       table.row(0).font_style = :bold
       table.row(0).borders = []
       table.row(-1).font_style = :bold
       table.row(-1).text_color = NAVY
-      table.row(-1).borders = [:top]
+      table.row(-1).borders = [ :top ]
       table.row(-1).border_color = BLUE
       table.column(1).align = :right
-      table.rows(1..-2).borders = [:bottom]
+      table.rows(1..-2).borders = [ :bottom ]
       table.rows(1..-2).border_color = RULE
     end
     pdf.move_down(8)
@@ -171,13 +180,13 @@ class PayslipPdfService
   def draw_net_pay(pdf)
     pdf.move_down(1)
     pdf.fill_color(NAVY)
-    pdf.fill_rounded_rectangle([0, pdf.cursor], pdf.bounds.width, 43, 4)
+    pdf.fill_rounded_rectangle([ 0, pdf.cursor ], pdf.bounds.width, 43, 4)
     pdf.fill_color("FFFFFF")
-    pdf.draw_text("NET PAY", at: [12, pdf.cursor - 17], size: 9, style: :bold)
-    pdf.draw_text("Take-home amount for #{period_label}", at: [12, pdf.cursor - 31], size: 7)
+    pdf.draw_text("NET PAY", at: [ 12, pdf.cursor - 17 ], size: 9, style: :bold)
+    pdf.draw_text("Take-home amount for #{period_label}", at: [ 12, pdf.cursor - 31 ], size: 7)
     pdf.text_box(
       format_money(@payslip.net_minor),
-      at: [pdf.bounds.width - 150, pdf.cursor - 10],
+      at: [ pdf.bounds.width - 150, pdf.cursor - 10 ],
       width: 138,
       height: 24,
       size: 15,
@@ -189,23 +198,23 @@ class PayslipPdfService
 
   def draw_payment_details(pdf)
     rows = [
-      ["Bank Account", @salary_profile["account_number_masked"].presence || "Not provided"],
-      ["Bank / Branch", [@salary_profile["bank_name"], @salary_profile["branch_name"]].compact_blank.join(" / ")],
-      ["Payment Mode", @salary_profile["salary_account"] ? "Bank Transfer" : "Not configured"],
-      ["IFSC / Routing", @salary_profile["ifsc"]],
-      ["PF / ESIC IDs", ["PF #{@salary_profile["pf_number"]}", "ESIC #{@salary_profile["esic_number"]}"].reject { |value| value.end_with?(" ") }.join("  |  ")]
+      [ "Bank Account", @salary_profile["account_number_masked"].presence || "Not provided" ],
+      [ "Bank / Branch", [ @salary_profile["bank_name"], @salary_profile["branch_name"] ].compact_blank.join(" / ") ],
+      [ "Payment Mode", @salary_profile["salary_account"] ? "Bank Transfer" : "Not configured" ],
+      [ "IFSC / Routing", @salary_profile["ifsc"] ],
+      [ "PF / ESIC IDs", [ "PF #{@salary_profile["pf_number"]}", "ESIC #{@salary_profile["esic_number"]}" ].reject { |value| value.end_with?(" ") }.join("  |  ") ]
     ]
     pdf.fill_color(NAVY)
     pdf.text "PAYMENT DETAILS", size: 8, style: :bold
     pdf.move_down(4)
-    pdf.table(rows.map { |label, value| [{ content: label, font_style: :bold, text_color: MUTED }, ": #{display(value)}"] },
-              column_widths: [100, pdf.bounds.width - 100],
-              cell_style: { size: 7, padding: [2, 3], borders: [] })
+    pdf.table(rows.map { |label, value| [ { content: label, font_style: :bold, text_color: MUTED }, ": #{display(value)}" ] },
+              column_widths: [ 100, pdf.bounds.width - 100 ],
+              cell_style: { size: 7, padding: [ 2, 3 ], borders: [] })
   end
 
   def draw_authorization(pdf)
     pdf.move_down(28)
-    pdf.bounding_box([pdf.bounds.width - 190, pdf.cursor], width: 190, height: 52) do
+    pdf.bounding_box([ pdf.bounds.width - 190, pdf.cursor ], width: 190, height: 52) do
       pdf.fill_color(MUTED)
       pdf.text "AUTHORIZED BY", size: 7, style: :bold, align: :right
       pdf.fill_color(NAVY)
@@ -240,15 +249,15 @@ class PayslipPdfService
   end
 
   def organization_address
-    [@organization["address_line1"], @organization["address_line2"], @organization["city"], @organization["state"], @organization["postal_code"]].compact_blank.join(", ")
+    [ @organization["address_line1"], @organization["address_line2"], @organization["city"], @organization["state"], @organization["postal_code"] ].compact_blank.join(", ")
   end
 
   def organization_contact
-    [@organization["phone"], @organization["email"], @organization["website"]].compact_blank.join("  |  ")
+    [ @organization["phone"], @organization["email"], @organization["website"] ].compact_blank.join("  |  ")
   end
 
   def employee_name
-    [@employee["first_name"], @employee["last_name"]].compact_blank.join(" ")
+    [ @employee["first_name"], @employee["last_name"] ].compact_blank.join(" ")
   end
 
   def decimal(value)

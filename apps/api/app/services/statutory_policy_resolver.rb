@@ -25,7 +25,7 @@ class StatutoryPolicyResolver
 
     if policy
       if policy.pf_enabled && profile&.pf_applicable
-        wage = policy.pf_wage_ceiling_minor.to_i.positive? ? [@basic_minor, policy.pf_wage_ceiling_minor.to_i].min : @basic_minor
+        wage = policy.pf_wage_ceiling_minor.to_i.positive? ? [ @basic_minor, policy.pf_wage_ceiling_minor.to_i ].min : @basic_minor
         employee_pf = Money::Calculator.percentage(wage, policy.pf_employee_rate)
         employer_pf = Money::Calculator.percentage(wage, policy.pf_employer_rate)
       end
@@ -41,9 +41,7 @@ class StatutoryPolicyResolver
 
       tds = Money::Calculator.percentage(@gross_minor, policy.tds_rate) if policy.tds_enabled
     else
-      wage = [@basic_minor, 15_000_00].min
-      employee_pf = Money::Calculator.percentage(wage, 12) if profile.nil? || profile.pf_applicable
-      employer_pf = employee_pf
+      raise ArgumentError, "No statutory policy is available for #{@employee.country_code.presence || @organization.country_code} in #{@period_date.strftime('%Y-%m')}"
     end
 
     Result.new(

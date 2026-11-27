@@ -15,11 +15,14 @@ module SeedProfiles
       end
 
       puts "Seeding #{profile} profile (#{count.to_s.reverse.scan(/\d{1,3}/).join(',').reverse} employees)..."
-      reset_acme_demo_data!
-      organization = create_organization
-      users = create_demo_users(organization)
-      seed_employees(organization, count)
-      seed_statutory_policy(organization)
+      users = nil
+      Organization.transaction do
+        reset_acme_demo_data!
+        organization = create_organization
+        users = create_demo_users(organization)
+        seed_employees(organization, count)
+        seed_statutory_policy(organization)
+      end
 
       puts "Seed complete: #{count} employees, 3 demo users, 1 statutory policy"
       puts "Demo logins: superadmin@example.com, admin@example.com, hr@example.com (Password123!)"
