@@ -1,0 +1,17 @@
+stateDiagram-v2
+  [*] --> Draft
+  Draft --> Exceptions: validation failures
+  Exceptions --> Draft: corrected and recalculated
+  Draft --> Submitted: submit for review
+  Exceptions --> Submitted: policy allows exceptions resolved
+  Submitted --> Approved: approver accepts
+  Approved --> Submitted: reject/reopen
+  Approved --> Locked: lock payroll
+  Locked --> PaymentFileGenerated: generate bank export
+  PaymentFileGenerated --> PartiallyPaid: partial payment outcomes
+  PaymentFileGenerated --> Paid: all payments confirmed
+  PartiallyPaid --> Paid: remaining payments confirmed
+  PaymentFileGenerated --> Failed: export/payment failure
+  PartiallyPaid --> Failed: unresolved payments
+  Locked --> Voided: authorized reversal
+  Failed --> PaymentFileGenerated: retry batch

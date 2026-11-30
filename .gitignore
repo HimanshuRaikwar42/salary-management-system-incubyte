@@ -2,15 +2,24 @@
 node_modules/
 
 # Rails
-/apps/api/log/*
-/apps/api/tmp/*
-/apps/api/storage/*
-/apps/api/config/master.key
-/apps/api/.env*
+/.bundle
+/.env*
+/log/*
+/tmp/*
+!/log/.keep
+!/tmp/.keep
+/tmp/pids/*
+!/tmp/pids/
+!/tmp/pids/.keep
+/storage/*
+/config/*.key
+/config/credentials/*.key
 
 # Frontend
-/apps/web/dist/
-/apps/web/.env*
+/frontend/node_modules/
+/frontend/dist/
+/frontend/.env*
+/public/ui/
 
 # Editors and OS
 .vscode/

@@ -1,10 +1,11 @@
 {
-  "name": "payroll-platform",
+  "name": "salary-management-system",
   "private": true,
   "scripts": {
-    "web:dev": "npm --prefix apps/web run dev",
-    "web:build": "npm --prefix apps/web run build",
-    "api:test": "cd apps/api && bundle exec rspec && bin/rails test test/services",
-    "api:server": "cd apps/api && bin/rails server"
+    "web:dev": "npm --prefix frontend run dev",
+    "web:build": "npm --prefix frontend run build",
+    "web:lint": "npm --prefix frontend run lint",
+    "test": "bundle exec rspec && bin/rails test test/services",
+    "server": "bin/rails server"
   }
 }

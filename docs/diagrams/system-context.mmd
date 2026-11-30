@@ -1,0 +1,17 @@
+flowchart LR
+  HR[HR Operations] --> WEB[React Payroll Application]
+  PAY[Payroll Approver] --> WEB
+  FIN[Finance] --> WEB
+  EMP[Employee] --> WEB
+
+  WEB -->|HTTPS JSON| API[Ruby on Rails API]
+  API --> PG[(PostgreSQL)]
+  API --> REDIS[(Redis)]
+  REDIS --> JOBS[Sidekiq Workers]
+  JOBS --> PG
+  API --> OBJ[(Private Object Storage)]
+  JOBS --> OBJ
+
+  LEAVE[Leave / Attendance Source] -->|approved summaries / integration| API
+  API --> BANK[Bank / Payment Provider Export]
+  API --> MAIL[Email Provider]
