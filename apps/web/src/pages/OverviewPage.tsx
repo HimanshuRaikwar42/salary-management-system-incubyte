@@ -4,7 +4,7 @@ import { api } from '../lib/api'
 import { formatMoney } from '../lib/money'
 import { useAuth } from '../lib/auth'
 import { StatusPill } from '../components/StatusPill'
-import type { AttendanceRecord, Employee, PageMeta, PayrollRun } from '../types'
+import type { AttendanceRecord, Employee, PageMeta, Paginated, PayrollRun } from '../types'
 
 function PayrollTrend({ runs, currency }: { runs: PayrollRun[]; currency: string }) {
   const data = [...runs].sort((a, b) => a.period.localeCompare(b.period)).slice(-6)
@@ -75,6 +75,7 @@ export function OverviewPage({ organizationId, currency }: { organizationId: num
   const [runs, setRuns] = useState<PayrollRun[]>([])
   const [employeeMeta, setEmployeeMeta] = useState<PageMeta | null>(null)
   const [attendance, setAttendance] = useState<AttendanceRecord[]>([])
+  const [payrollSummary, setPayrollSummary] = useState({ run_count: 0, exception_count: 0, awaiting_approval_count: 0 })
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -92,15 +93,16 @@ export function OverviewPage({ organizationId, currency }: { organizationId: num
       setLoading(true)
       try {
         if (isEmployee) {
-          const result = await api<{ data: AttendanceRecord[] }>(`/attendance_records?per_page=100`, token)
+          const result = await api<Paginated<AttendanceRecord>>(`/attendance_records?per_page=100`, token)
           if (active) setAttendance(result.data)
         } else {
           const [payrollRuns, employees] = await Promise.all([
-            api<PayrollRun[]>(`/payroll_runs?organization_id=${organizationId}`, token),
+            api<Paginated<PayrollRun> & { summary: typeof payrollSummary }>(`/payroll_runs?organization_id=${organizationId}&per_page=6`, token),
             api<{ data: Employee[]; meta: PageMeta }>(`/employees?organization_id=${organizationId}&per_page=1`, token),
           ])
           if (active) {
-            setRuns(payrollRuns)
+            setRuns(payrollRuns.data)
+            setPayrollSummary(payrollRuns.summary)
             setEmployeeMeta(employees.meta)
           }
         }
@@ -141,8 +143,8 @@ export function OverviewPage({ organizationId, currency }: { organizationId: num
   }
 
   const latest = runs[0]
-  const exceptions = runs.reduce((sum, run) => sum + (run.exception_count || 0), 0)
-  const awaitingApproval = runs.filter((run) => ['draft', 'exceptions', 'submitted', 'approved'].includes(run.status)).length
+  const exceptions = payrollSummary.exception_count
+  const awaitingApproval = payrollSummary.awaiting_approval_count
 
   return (
     <div className="overview-page">
@@ -153,7 +155,7 @@ export function OverviewPage({ organizationId, currency }: { organizationId: num
       </div>
       <div className="cards">
         <article><span>Employees</span><strong>{employeeMeta ? employeeMeta.total.toLocaleString() : '—'}</strong><small>In this organization</small></article>
-        <article><span>Payroll runs</span><strong>{runs.length}</strong><small>{latest ? `${latest.status} · ${latest.period}` : 'Ready to prepare'}</small></article>
+        <article><span>Payroll runs</span><strong>{payrollSummary.run_count}</strong><small>{latest ? `${latest.status} · ${latest.period}` : 'Ready to prepare'}</small></article>
         <article><span>Needs attention</span><strong>{exceptions}</strong><small>{awaitingApproval} payroll cycles in progress</small></article>
       </div>
       <article className="table-card overview-panel">

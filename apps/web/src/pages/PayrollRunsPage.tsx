@@ -5,11 +5,14 @@ import { formatMoney } from '../lib/money'
 import { useAuth } from '../lib/auth'
 import { StatusPill } from '../components/StatusPill'
 import { BackgroundOperationNotice } from '../components/BackgroundOperationNotice'
-import type { BackgroundOperation, PayrollRun } from '../types'
+import { Pagination } from '../components/Pagination'
+import type { BackgroundOperation, PageMeta, Paginated, PayrollRun } from '../types'
 
 export function PayrollRunsPage({ organizationId, currency }: { organizationId: number | null; currency: string }) {
   const { token } = useAuth()
   const [runs, setRuns] = useState<PayrollRun[]>([])
+  const [page, setPage] = useState(1)
+  const [meta, setMeta] = useState<PageMeta>({ page: 1, per_page: 25, total: 0, total_pages: 0 })
   const [period, setPeriod] = useState(() => new Date().toISOString().slice(0, 7))
   const [runType, setRunType] = useState('regular')
   const [error, setError] = useState<string | null>(null)
@@ -18,21 +21,24 @@ export function PayrollRunsPage({ organizationId, currency }: { organizationId: 
   const [operationId, setOperationId] = useState<number | null>(null)
   const [operationActive, setOperationActive] = useState(false)
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (requestedPage = page) => {
     if (!token || !organizationId) {
       setLoading(false)
       setRuns([])
+      setMeta({ page: 1, per_page: 25, total: 0, total_pages: 0 })
       return
     }
 
     setLoading(true)
     try {
-      setRuns(await api<PayrollRun[]>(`/payroll_runs?organization_id=${organizationId}`, token))
+      const result = await api<Paginated<PayrollRun>>(`/payroll_runs?organization_id=${organizationId}&page=${requestedPage}&per_page=25`, token)
+      setRuns(result.data)
+      setMeta(result.meta)
       setError(null)
     } finally {
       setLoading(false)
     }
-  }, [token, organizationId])
+  }, [token, organizationId, page])
 
   const operationFinished = useCallback((operation: BackgroundOperation) => {
     setOperationActive(false)
@@ -52,7 +58,8 @@ export function PayrollRunsPage({ organizationId, currency }: { organizationId: 
       setOperationId(operation.id)
       setOperationActive(true)
       setError(null)
-      await load()
+      setPage(1)
+      await load(1)
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Could not prepare payroll')
     } finally {
@@ -97,6 +104,7 @@ export function PayrollRunsPage({ organizationId, currency }: { organizationId: 
           </tbody>
         </table>
       </div>
+      <Pagination meta={meta} onPageChange={(requestedPage) => { setPage(requestedPage); void load(requestedPage) }} />
     </article>
   )
 }

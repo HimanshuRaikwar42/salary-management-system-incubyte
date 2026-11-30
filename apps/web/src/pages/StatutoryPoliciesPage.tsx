@@ -3,7 +3,8 @@ import type { FormEvent } from 'react'
 import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { StatusPill } from '../components/StatusPill'
-import type { StatutoryPolicy } from '../types'
+import { Pagination } from '../components/Pagination'
+import type { PageMeta, Paginated, StatutoryPolicy } from '../types'
 
 const emptyForm = {
   name: 'FY statutory policy',
@@ -29,23 +30,31 @@ const emptyForm = {
 export function StatutoryPoliciesPage({ organizationId, organizationCountry = '' }: { organizationId: number | null; organizationCountry?: string }) {
   const { token, user } = useAuth()
   const [policies, setPolicies] = useState<StatutoryPolicy[]>([])
+  const [countries, setCountries] = useState<string[]>([])
+  const [page, setPage] = useState(1)
+  const [meta, setMeta] = useState<PageMeta>({ page: 1, per_page: 25, total: 0, total_pages: 0 })
   const [countryFilter, setCountryFilter] = useState('')
   const [form, setForm] = useState(() => ({ ...emptyForm, effective_from: new Date().toISOString().slice(0, 10) }))
   const [editingId, setEditingId] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const canManage = user?.role === 'admin' || user?.role === 'super_admin'
-  const visiblePolicies = countryFilter ? policies.filter((policy) => policy.country_code === countryFilter) : policies
-
-  const load = useCallback(async () => {
+  const load = useCallback(async (requestedPage = page) => {
     if (!token || !organizationId) {
       setPolicies([])
+      setMeta({ page: 1, per_page: 25, total: 0, total_pages: 0 })
+      setCountries([])
       return
     }
 
-    setPolicies(await api<StatutoryPolicy[]>(`/statutory_policies?organization_id=${organizationId}`, token))
+    const query = new URLSearchParams({ organization_id: String(organizationId), page: String(requestedPage), per_page: '25' })
+    if (countryFilter) query.set('country_code', countryFilter)
+    const result = await api<Paginated<StatutoryPolicy> & { countries: string[] }>(`/statutory_policies?${query}`, token)
+    setPolicies(result.data)
+    setMeta(result.meta)
+    setCountries(result.countries)
     setError(null)
-  }, [token, organizationId])
+  }, [token, organizationId, page, countryFilter])
 
   useEffect(() => {
     load().catch((caught) => setError(caught instanceof Error ? caught.message : 'Could not load policies'))
@@ -205,13 +214,13 @@ export function StatutoryPoliciesPage({ organizationId, organizationCountry = ''
       <article className="table-card">
         <div className="table-heading">
           <div><p className="eyebrow">Country-specific versions</p><h2>Statutory policies</h2></div>
-          <label>Country filter<select value={countryFilter} onChange={(event) => setCountryFilter(event.target.value)}><option value="">All countries</option>{Array.from(new Set(policies.map((policy) => policy.country_code))).sort().map((country) => <option key={country} value={country}>{country}</option>)}</select></label>
+          <label>Country filter<select value={countryFilter} onChange={(event) => { setPage(1); setCountryFilter(event.target.value) }}><option value="">All countries</option>{countries.map((country) => <option key={country} value={country}>{country}</option>)}</select></label>
         </div>
         <div className="table-wrap">
           <table>
             <thead><tr><th>Name</th><th>Effective</th><th>PF</th><th>ESIC</th><th>PT / TDS</th><th>Status</th><th></th></tr></thead>
             <tbody>
-              {visiblePolicies.map((policy) => (
+              {policies.map((policy) => (
                 <tr key={policy.id}>
                   <td>{policy.name}<div className="muted">{policy.country_code}</div></td>
                   <td>{policy.effective_from}{policy.effective_to ? ` – ${policy.effective_to}` : ' – Open ended'}</td>
@@ -227,10 +236,11 @@ export function StatutoryPoliciesPage({ organizationId, organizationCountry = ''
                   </td>
                 </tr>
               ))}
-              {visiblePolicies.length === 0 && <tr><td colSpan={7} className="table-message">No policies match this country. Add a draft policy before preparing payroll for employees in that country.</td></tr>}
+              {policies.length === 0 && <tr><td colSpan={7} className="table-message">No policies match this country. Add a draft policy before preparing payroll for employees in that country.</td></tr>}
             </tbody>
           </table>
         </div>
+        <Pagination meta={meta} onPageChange={(requestedPage) => { setPage(requestedPage); void load(requestedPage) }} />
       </article>
     </>
   )

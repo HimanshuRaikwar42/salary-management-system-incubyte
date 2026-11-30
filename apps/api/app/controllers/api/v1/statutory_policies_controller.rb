@@ -8,10 +8,14 @@ module Api
       def index
         policies = StatutoryPolicy.where(organization_id: organization_scope_id).order(effective_from: :desc)
         policies = policies.where(country_code: params[:country_code].to_s.upcase) if params[:country_code].present?
-        _, records = paginated(policies)
+        pagy, records = paginated(policies)
         return if performed?
 
-        render json: records.map { |policy| policy_json(policy) }
+        render json: {
+          data: records.map { |policy| policy_json(policy) },
+          meta: pagination_meta(pagy),
+          countries: StatutoryPolicy.where(organization_id: organization_scope_id).distinct.order(:country_code).pluck(:country_code)
+        }
       end
 
       def show

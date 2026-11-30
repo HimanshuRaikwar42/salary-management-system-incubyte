@@ -4,12 +4,15 @@ import { formatMoney } from '../lib/money'
 import { useAuth } from '../lib/auth'
 import { StatusPill } from '../components/StatusPill'
 import { BackgroundOperationNotice } from '../components/BackgroundOperationNotice'
-import type { BackgroundOperation, PaymentBatch } from '../types'
+import { Pagination } from '../components/Pagination'
+import type { BackgroundOperation, PageMeta, Paginated, PaymentBatch } from '../types'
 
 export function PaymentsPage({ organizationId }: { organizationId: number | null }) {
   const { token, user } = useAuth()
   const [batches, setBatches] = useState<PaymentBatch[]>([])
   const [selected, setSelected] = useState<PaymentBatch | null>(null)
+  const [page, setPage] = useState(1)
+  const [meta, setMeta] = useState<PageMeta>({ page: 1, per_page: 25, total: 0, total_pages: 0 })
   const [error, setError] = useState<string | null>(null)
   const [paymentReference, setPaymentReference] = useState('')
   const [busy, setBusy] = useState(false)
@@ -17,19 +20,21 @@ export function PaymentsPage({ organizationId }: { organizationId: number | null
   const [operationActive, setOperationActive] = useState(false)
   const canPay = user?.role === 'admin' || user?.role === 'super_admin'
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (requestedPage = page) => {
     if (!token || !organizationId) {
       setBatches([])
       setSelected(null)
       return
     }
 
-    const data = await api<PaymentBatch[]>(`/payment_batches?organization_id=${organizationId}`, token)
-    setBatches(data)
-    if (data[0]) setSelected(await api<PaymentBatch>(`/payment_batches/${data[0].id}`, token))
-    else setSelected(null)
+    const result = await api<Paginated<PaymentBatch>>(`/payment_batches?organization_id=${organizationId}&page=${requestedPage}&per_page=25`, token)
+    setBatches(result.data)
+    setMeta(result.meta)
+    if (result.data[0]) {
+      setSelected(await api<PaymentBatch>(`/payment_batches/${result.data[0].id}?page=1&per_page=25`, token))
+    } else setSelected(null)
     setError(null)
-  }, [token, organizationId])
+  }, [token, organizationId, page])
 
   const operationFinished = useCallback(() => {
     setOperationActive(false)
@@ -40,10 +45,10 @@ export function PaymentsPage({ organizationId }: { organizationId: number | null
     load().catch((caught) => setError(caught instanceof Error ? caught.message : 'Could not load payment batches'))
   }, [load])
 
-  async function openBatch(id: number) {
+  async function openBatch(id: number, requestedPage = 1) {
     if (!token) return
     try {
-      setSelected(await api<PaymentBatch>(`/payment_batches/${id}`, token))
+      setSelected(await api<PaymentBatch>(`/payment_batches/${id}?page=${requestedPage}&per_page=25`, token))
       setError(null)
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Could not load payment batch')
@@ -106,6 +111,7 @@ export function PaymentsPage({ organizationId }: { organizationId: number | null
             </tbody>
           </table>
         </div>
+        <Pagination meta={meta} onPageChange={(requestedPage) => { setPage(requestedPage); void load(requestedPage) }} />
       </article>
       {selected && (
         <article className="table-card">
@@ -136,6 +142,7 @@ export function PaymentsPage({ organizationId }: { organizationId: number | null
               </tbody>
             </table>
           </div>
+            {selected.meta && <Pagination meta={selected.meta} onPageChange={(requestedPage) => { void openBatch(selected.id, requestedPage) }} />}
         </article>
       )}
     </>

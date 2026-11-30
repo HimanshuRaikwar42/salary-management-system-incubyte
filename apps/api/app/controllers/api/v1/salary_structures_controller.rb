@@ -60,7 +60,6 @@ module Api
 
       def update
         structure = find_structure
-        raise DomainError, "Only pending salary structures can be edited" unless structure.pending?
         structure.update!(structure_params)
         AuditLogger.record(action: "salary_structure.updated", actor: current_user, organization: structure.organization, subject: structure)
         render json: structure_json(structure)

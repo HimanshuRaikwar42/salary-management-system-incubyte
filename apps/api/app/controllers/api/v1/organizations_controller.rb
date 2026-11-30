@@ -8,10 +8,10 @@ module Api
         organizations = current_user.super_admin? ? Organization.all : Organization.where(id: current_user.organization_id)
         organizations = organizations.active unless params[:include_archived] == "true"
         organizations = organizations.order(:name)
-        _, records = paginated(organizations)
+        pagy, records = paginated(organizations)
         return if performed?
 
-        render json: records.map { |organization| organization_json(organization) }
+        render json: { data: records.map { |organization| organization_json(organization) }, meta: pagination_meta(pagy) }
       end
 
       def show

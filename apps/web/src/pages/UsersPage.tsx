@@ -1,12 +1,17 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
-import type { Employee, ManagedUser } from '../types'
+import { Pagination } from '../components/Pagination'
+import type { Employee, ManagedUser, PageMeta, Paginated } from '../types'
 
 export function UsersPage({ organizationId }: { organizationId: number | null }) {
   const { token, user } = useAuth()
   const [users, setUsers] = useState<ManagedUser[]>([])
+  const [page, setPage] = useState(1)
+  const [meta, setMeta] = useState<PageMeta>({ page: 1, per_page: 25, total: 0, total_pages: 0 })
   const [employees, setEmployees] = useState<Employee[]>([])
+  const [employeeMeta, setEmployeeMeta] = useState<PageMeta>({ page: 1, per_page: 25, total: 0, total_pages: 0 })
+  const [employeePage, setEmployeePage] = useState(1)
   const [employeeSearch, setEmployeeSearch] = useState('')
   const [employeeId, setEmployeeId] = useState<number | null>(null)
   const [email, setEmail] = useState('')
@@ -18,26 +23,39 @@ export function UsersPage({ organizationId }: { organizationId: number | null })
   const [busy, setBusy] = useState(false)
   const isSuperAdmin = user?.role === 'super_admin'
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (requestedPage = page) => {
     if (!token || (!isSuperAdmin && !organizationId)) {
       setUsers([])
+      setMeta({ page: 1, per_page: 25, total: 0, total_pages: 0 })
       return
     }
-    const query = isSuperAdmin && organizationId ? `?organization_id=${organizationId}` : ''
-    setUsers(await api<ManagedUser[]>(`/users${query}`, token))
-  }, [token, isSuperAdmin, organizationId])
+    const query = new URLSearchParams({ page: String(requestedPage), per_page: '25' })
+    if (isSuperAdmin && organizationId) query.set('organization_id', String(organizationId))
+    const result = await api<Paginated<ManagedUser>>(`/users?${query}`, token)
+    setUsers(result.data)
+    setMeta(result.meta)
+  }, [token, isSuperAdmin, organizationId, page])
 
   const loadEmployees = useCallback(async () => {
     if (!token || !organizationId || role !== 'employee') {
       setEmployees([])
+      setEmployeeMeta({ page: 1, per_page: 25, total: 0, total_pages: 0 })
       return
     }
-    const result = await api<{ data: Employee[] }>(
-      `/employees?organization_id=${organizationId}&employment_status=active&per_page=25&search=${encodeURIComponent(employeeSearch)}`,
+    const query = new URLSearchParams({
+      organization_id: String(organizationId),
+      employment_status: 'active',
+      page: String(employeePage),
+      per_page: '25',
+      search: employeeSearch,
+    })
+    const result = await api<Paginated<Employee>>(
+      `/employees?${query}`,
       token,
     )
     setEmployees(result.data)
-  }, [token, organizationId, role, employeeSearch])
+    setEmployeeMeta(result.meta)
+  }, [token, organizationId, role, employeeSearch, employeePage])
 
   useEffect(() => {
     load().catch((caught) => setError(caught instanceof Error ? caught.message : 'Could not load users'))
@@ -132,7 +150,7 @@ export function UsersPage({ organizationId }: { organizationId: number | null })
               <option value="employee">Employee</option>
             </select></label>
             {role === 'employee' && <>
-              <label>Find employee<input type="search" value={employeeSearch} onChange={(event) => setEmployeeSearch(event.target.value)} placeholder="Name or employee number" /></label>
+              <label>Find employee<input type="search" value={employeeSearch} onChange={(event) => { setEmployeeSearch(event.target.value); setEmployeePage(1) }} placeholder="Name or employee number" /></label>
               <label>Employee record<select required value={employeeId ?? ''} onChange={(event) => {
                 const selectedId = Number(event.target.value)
                 setEmployeeId(selectedId || null)
@@ -142,6 +160,7 @@ export function UsersPage({ organizationId }: { organizationId: number | null })
                 <option value="">Select an active employee</option>
                 {employees.map((employee) => <option key={employee.id} value={employee.id}>{employee.employee_number} · {employee.name} · {employee.country_code}</option>)}
               </select></label>
+              <Pagination meta={employeeMeta} onPageChange={setEmployeePage} />
             </>}
           </div>
           <p className="muted">Admins can provision HR and employee accounts within their organization. Only Super Admin can provision organization Admins. Employee accounts can submit attendance only for their linked employee record.</p>
@@ -164,6 +183,7 @@ export function UsersPage({ organizationId }: { organizationId: number | null })
             </tbody>
           </table>
         </div>
+        <Pagination meta={meta} onPageChange={(requestedPage) => { setPage(requestedPage); void load(requestedPage) }} />
       </article>
     </>
   )

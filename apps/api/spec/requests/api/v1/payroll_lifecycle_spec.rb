@@ -73,9 +73,52 @@ RSpec.describe "Payroll lifecycle API", type: :request do
     )
   end
 
+  it "updates an existing active salary structure in place and still allows creating a new one" do
+    structure = employee.salary_structures.find_by!(status: :active)
+
+    patch "/api/v1/salary_structures/#{structure.id}", params: {
+      ctc_minor: 9_000_000,
+      basic_minor: 4_500_000,
+      hra_minor: 2_000_000,
+      appraisal_note: "Updated compensation"
+    }, headers: login(hr), as: :json
+
+    expect(response).to have_http_status(:ok)
+    expect(response.parsed_body.fetch("id")).to eq(structure.id)
+    expect(response.parsed_body.fetch("status")).to eq("active")
+    expect(structure.reload.attributes).to include(
+      "ctc_minor" => 9_000_000,
+      "basic_minor" => 4_500_000,
+      "hra_minor" => 2_000_000,
+      "appraisal_note" => "Updated compensation"
+    )
+
+    post "/api/v1/salary_structures", params: {
+      employee_id: employee.id,
+      effective_from: "2027-01-01",
+      ctc_minor: 10_000_000,
+      basic_minor: 5_000_000,
+      hra_minor: 2_500_000,
+      currency: "INR"
+    }, headers: login(hr), as: :json
+
+    expect(response).to have_http_status(:created)
+    expect(response.parsed_body.fetch("status")).to eq("pending")
+    expect(response.parsed_body.fetch("id")).not_to eq(structure.id)
+    expect(employee.salary_structures.count).to eq(2)
+  end
+
   it "submits, approves, locks, exports, and pays a payroll run" do
     hr_headers = login(hr)
     run_id = prepare_payroll(hr_headers, period: "2026-11")
+
+    get "/api/v1/payroll_runs",
+      params: { organization_id: organization.id, page: 1, per_page: 1 },
+      headers: hr_headers
+    expect(response).to have_http_status(:ok)
+    expect(response.parsed_body.fetch("data").map { |run| run.fetch("id") }).to eq([ run_id ])
+    expect(response.parsed_body.dig("meta", "total")).to eq(1)
+    expect(response.parsed_body.dig("summary", "run_count")).to eq(1)
 
     post "/api/v1/payroll_runs/#{run_id}/submit", headers: hr_headers, as: :json
     expect(response).to have_http_status(:ok)
@@ -116,6 +159,19 @@ RSpec.describe "Payroll lifecycle API", type: :request do
     end
     expect(response).to have_http_status(:accepted)
     batch_id = PaymentBatch.find_by!(payroll_run_id: run_id).id
+
+    get "/api/v1/payment_batches",
+      params: { organization_id: organization.id, page: 1, per_page: 1 },
+      headers: admin_headers
+    expect(response).to have_http_status(:ok)
+    expect(response.parsed_body.fetch("data").map { |batch| batch.fetch("id") }).to eq([ batch_id ])
+    expect(response.parsed_body.dig("meta", "total")).to eq(1)
+
+    get "/api/v1/payment_batches/#{batch_id}", params: { page: 1, per_page: 1 }, headers: admin_headers
+    expect(response).to have_http_status(:ok)
+    expect(response.parsed_body.fetch("items").length).to eq(1)
+    expect(response.parsed_body.dig("meta", "total")).to eq(1)
+
     get "/api/v1/payment_batches/#{batch_id}/export", headers: admin_headers
     expect(response).to have_http_status(:ok)
     expect(response.body).to include("ICIC0000456")

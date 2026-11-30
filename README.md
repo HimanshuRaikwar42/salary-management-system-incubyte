@@ -237,6 +237,8 @@ Money entered in salary and statutory forms uses the organization's selected cur
 - `GET /api/v1/attendance_imports`, `GET /api/v1/attendance_records`, and `POST /api/v1/attendance_imports`
 - `POST /api/v1/integrations/attendance`
 
+Collection endpoints support `page` and `per_page` query parameters (default 25, maximum 100) and return `{ "data": [...], "meta": { "page", "per_page", "total", "total_pages" } }`. Detail endpoints with large child collections, including payroll-run items, payment-batch items, and attendance-import records, accept the same parameters and return pagination metadata.
+
 Example payroll preparation request:
 
 ```bash

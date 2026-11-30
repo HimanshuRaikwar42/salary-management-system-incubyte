@@ -6,16 +6,21 @@ module Api
 
       def index
         imports = AttendanceImport.where(organization_id: organization_scope_id).order(created_at: :desc)
-        _, records = paginated(imports)
+        pagy, records = paginated(imports)
         return if performed?
 
-        render json: records.map { |record| import_json(record) }
+        render json: { data: records.map { |record| import_json(record) }, meta: pagination_meta(pagy) }
       end
 
       def show
         record = scoped_imports.find(params[:id])
+        pagy, records = paginated(record.attendance_records.includes(:employee).order(:id))
+        return if performed?
+
         render json: import_json(record).merge(
-          records: record.attendance_records.includes(:employee).limit(100).map { |item| attendance_json(item) }
+          records: records.map { |item| attendance_json(item) },
+          record_count: record.attendance_records.count,
+          meta: pagination_meta(pagy)
         )
       end
 

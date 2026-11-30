@@ -8,10 +8,10 @@ module Api
         scope = User.includes(:organization, :employee).order(:email)
         scope = scope.where(organization_id: current_user.organization_id) unless current_user.super_admin?
         scope = scope.where(organization_id: params[:organization_id]) if current_user.super_admin? && params[:organization_id].present?
-        _, records = paginated(scope)
+        pagy, records = paginated(scope)
         return if performed?
 
-        render json: records.map { |user| user_json(user) }
+        render json: { data: records.map { |user| user_json(user) }, meta: pagination_meta(pagy) }
       end
 
       def create

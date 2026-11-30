@@ -4,7 +4,8 @@ import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { StatusPill } from '../components/StatusPill'
 import { BackgroundOperationNotice } from '../components/BackgroundOperationNotice'
-import type { AttendanceImport, AttendanceRecord, BackgroundOperation, Employee, PageMeta } from '../types'
+import { Pagination } from '../components/Pagination'
+import type { AttendanceImport, AttendanceRecord, BackgroundOperation, Employee, PageMeta, Paginated } from '../types'
 
 type AttendanceImportRow = {
   id: number
@@ -56,6 +57,9 @@ function AttendanceEmployeePicker({
           disabled={loading || employees.length === 0}
         >
           <option value="">{loading ? 'Loading employees…' : 'Select an employee'}</option>
+          {value && !employees.some((employee) => employee.employee_number === value) && (
+            <option value={value}>{value}</option>
+          )}
           {availableEmployees.map((employee) => (
             <option key={employee.id} value={employee.employee_number}>
               {employee.name} · {employee.employee_number}
@@ -81,6 +85,8 @@ export function AttendancePage({
   const { token, user } = useAuth()
   const isEmployee = user?.role === 'employee'
   const [imports, setImports] = useState<AttendanceImport[]>([])
+  const [importPage, setImportPage] = useState(1)
+  const [importMeta, setImportMeta] = useState<PageMeta>({ page: 1, per_page: 25, total: 0, total_pages: 0 })
   const [records, setRecords] = useState<AttendanceRecord[]>([])
   const [currentMonth] = useState(() => new Date().toISOString().slice(0, 7))
   const [period, setPeriod] = useState(currentMonth)
@@ -92,6 +98,9 @@ export function AttendancePage({
   const [operationId, setOperationId] = useState<number | null>(null)
   const [operationActive, setOperationActive] = useState(false)
   const [employees, setEmployees] = useState<Employee[]>([])
+  const [employeeSearch, setEmployeeSearch] = useState('')
+  const [employeePage, setEmployeePage] = useState(1)
+  const [employeeMeta, setEmployeeMeta] = useState<PageMeta>({ page: 1, per_page: 25, total: 0, total_pages: 0 })
   const [employeesLoading, setEmployeesLoading] = useState(false)
   const [employeesError, setEmployeesError] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -101,7 +110,7 @@ export function AttendancePage({
   const [busy, setBusy] = useState(false)
   const periodDays = getPeriodDays(period)
 
-  const load = useCallback(async (requestedPage = page) => {
+  const load = useCallback(async (requestedPage = page, requestedImportPage = importPage) => {
     if (!token || !organizationId) {
       setImports([])
       setRecords([])
@@ -118,21 +127,22 @@ export function AttendancePage({
       attendancePage = await attendanceRequest
     } else {
       const results = await Promise.all([
-        api<AttendanceImport[]>(`/attendance_imports?organization_id=${organizationId}`, token),
+        api<Paginated<AttendanceImport>>(`/attendance_imports?organization_id=${organizationId}&page=${requestedImportPage}&per_page=25`, token),
         attendanceRequest,
       ])
-      importRows = results[0]
+      importRows = results[0].data
+      setImportMeta(results[0].meta)
       attendancePage = results[1]
     }
     setImports(importRows)
     setRecords(attendancePage.data)
     setMeta(attendancePage.meta)
     setError(null)
-  }, [token, organizationId, page, isEmployee])
+  }, [token, organizationId, page, importPage, isEmployee])
 
   const operationFinished = useCallback(() => {
     setOperationActive(false)
-    void load(1)
+    void load(1, 1)
   }, [load])
 
   useEffect(() => {
@@ -143,6 +153,7 @@ export function AttendancePage({
     let active = true
     if (!token || !organizationId || isEmployee) {
       setEmployees([])
+      setEmployeeMeta({ page: 1, per_page: 25, total: 0, total_pages: 0 })
       setEmployeesLoading(false)
       setEmployeesError(null)
       return () => { active = false }
@@ -156,18 +167,15 @@ export function AttendancePage({
       try {
         const query = new URLSearchParams({
           organization_id: String(selectedOrganizationId),
-          page: '1',
-          per_page: '100',
+          page: String(employeePage),
+          per_page: '25',
+          search: employeeSearch,
         })
-        const firstPage = await api<{ data: Employee[]; meta: PageMeta }>(`/employees?${query}`, accessToken)
-        const remainingPages = await Promise.all(
-          Array.from({ length: Math.max(firstPage.meta.total_pages - 1, 0) }, (_, index) => {
-            const pageQuery = new URLSearchParams(query)
-            pageQuery.set('page', String(index + 2))
-            return api<{ data: Employee[] }>(`/employees?${pageQuery}`, accessToken)
-          }),
-        )
-        if (active) setEmployees([...firstPage.data, ...remainingPages.flatMap((result) => result.data)])
+        const result = await api<Paginated<Employee>>(`/employees?${query}`, accessToken)
+        if (active) {
+          setEmployees(result.data)
+          setEmployeeMeta(result.meta)
+        }
       } catch (caught) {
         if (active) setEmployeesError(caught instanceof Error ? caught.message : 'Could not load employees')
       } finally {
@@ -177,7 +185,7 @@ export function AttendancePage({
 
     void loadEmployees()
     return () => { active = false }
-  }, [token, organizationId, isEmployee])
+  }, [token, organizationId, isEmployee, employeePage, employeeSearch])
 
   async function importRecords(event: FormEvent) {
     event.preventDefault()
@@ -222,7 +230,8 @@ export function AttendancePage({
       setOperationActive(true)
       setError(null)
       setPage(1)
-      await load(1)
+      setImportPage(1)
+      await load(1, 1)
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Could not import attendance')
     } finally {
@@ -334,6 +343,7 @@ export function AttendancePage({
             <strong>Enter attendance for each employee</strong>
             <p>Select an employee by name and employee number, then enter loss-of-pay and comp-off days. Present days are calculated automatically from the selected month ({periodDays} calendar days).{requiresExternalReference ? ' Enter the employee record reference from the selected HR system.' : ' Manual imports do not need an external reference.'}</p>
           </div>
+          <label>Search employees<input type="search" value={employeeSearch} onChange={(event) => { setEmployeeSearch(event.target.value); setEmployeePage(1) }} placeholder="Name or employee number" /></label>
           <div className="import-record-list">
             {importRows.map((row, index) => (
               <section className="import-record" key={row.id} aria-label={`Employee ${index + 1} attendance`}>
@@ -400,6 +410,7 @@ export function AttendancePage({
               </section>
             ))}
           </div>
+          <Pagination meta={employeeMeta} onPageChange={setEmployeePage} />
           <div className="import-actions">
             <button
               className="page-button"
@@ -433,6 +444,7 @@ export function AttendancePage({
             </tbody>
           </table>
         </div>
+        <Pagination meta={importMeta} onPageChange={(requestedPage) => { setImportPage(requestedPage); void load(page, requestedPage) }} />
       </article>}
       <article className="table-card">
         <div className="table-heading"><div><p className="eyebrow">{isEmployee ? 'My submissions' : 'Review and payroll facts'}</p><h2>{isEmployee ? 'My attendance history' : 'Attendance records'}</h2></div></div>

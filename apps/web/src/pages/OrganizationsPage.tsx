@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
-import type { Organization } from '../types'
+import { Pagination } from '../components/Pagination'
+import type { Organization, PageMeta, Paginated } from '../types'
 
 const blankOrganization: Omit<Organization, 'id'> = {
   name: '',
@@ -23,15 +24,19 @@ const blankOrganization: Omit<Organization, 'id'> = {
 export function OrganizationsPage({ onCreated }: { onCreated: (id: number) => void }) {
   const { token } = useAuth()
   const [organizations, setOrganizations] = useState<Organization[]>([])
+  const [page, setPage] = useState(1)
+  const [meta, setMeta] = useState<PageMeta>({ page: 1, per_page: 25, total: 0, total_pages: 0 })
   const [form, setForm] = useState({ ...blankOrganization })
   const [editingId, setEditingId] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (requestedPage = page) => {
     if (!token) return
-    setOrganizations(await api<Organization[]>('/organizations?include_archived=true', token))
-  }, [token])
+    const result = await api<Paginated<Organization>>(`/organizations?include_archived=true&page=${requestedPage}&per_page=25`, token)
+    setOrganizations(result.data)
+    setMeta(result.meta)
+  }, [token, page])
 
   useEffect(() => {
     load().catch((caught) => setError(caught instanceof Error ? caught.message : 'Could not load organizations'))
@@ -129,6 +134,7 @@ export function OrganizationsPage({ onCreated }: { onCreated: (id: number) => vo
             </tbody>
           </table>
         </div>
+        <Pagination meta={meta} onPageChange={(requestedPage) => { setPage(requestedPage); void load(requestedPage) }} />
       </article>
     </>
   )

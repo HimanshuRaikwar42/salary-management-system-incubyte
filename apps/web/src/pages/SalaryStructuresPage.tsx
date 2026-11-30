@@ -5,7 +5,8 @@ import { api } from '../lib/api'
 import { formatMoney } from '../lib/money'
 import { useAuth } from '../lib/auth'
 import { StatusPill } from '../components/StatusPill'
-import type { Employee, PageMeta, SalaryStructure } from '../types'
+import { Pagination } from '../components/Pagination'
+import type { Employee, PageMeta, Paginated, SalaryStructure } from '../types'
 
 export function SalaryStructuresPage({ organizationId, currency }: { organizationId: number | null; currency: string }) {
   const { token, user } = useAuth()
@@ -13,6 +14,8 @@ export function SalaryStructuresPage({ organizationId, currency }: { organizatio
   const [employees, setEmployees] = useState<Employee[]>([])
   const [employeeSearch, setEmployeeSearch] = useState('')
   const [employeeQuery, setEmployeeQuery] = useState('')
+  const [employeePage, setEmployeePage] = useState(1)
+  const [employeeMeta, setEmployeeMeta] = useState<PageMeta>({ page: 1, per_page: 25, total: 0, total_pages: 0 })
   const [page, setPage] = useState(1)
   const [meta, setMeta] = useState<PageMeta>({ page: 1, per_page: 25, total: 0, total_pages: 0 })
   const [error, setError] = useState<string | null>(null)
@@ -39,17 +42,18 @@ export function SalaryStructuresPage({ organizationId, currency }: { organizatio
       return
     }
 
-    const employeeParams = new URLSearchParams({ organization_id: String(organizationId), per_page: '100' })
+    const employeeParams = new URLSearchParams({ organization_id: String(organizationId), page: String(employeePage), per_page: '25' })
     if (employeeQuery.trim()) employeeParams.set('search', employeeQuery.trim())
-    const [structurePage, employeePage] = await Promise.all([
+    const [structurePage, employeeResult] = await Promise.all([
       api<{ data: SalaryStructure[]; meta: PageMeta }>(`/salary_structures?organization_id=${organizationId}&page=${page}&per_page=25`, token),
-      api<{ data: Employee[]; meta: PageMeta }>(`/employees?${employeeParams}`, token),
+      api<Paginated<Employee>>(`/employees?${employeeParams}`, token),
     ])
     setStructures(structurePage.data)
     setMeta(structurePage.meta)
-    setEmployees(employeePage.data)
+    setEmployees(employeeResult.data)
+    setEmployeeMeta(employeeResult.meta)
     setError(null)
-  }, [token, organizationId, page, employeeQuery])
+  }, [token, organizationId, page, employeeQuery, employeePage])
 
   useEffect(() => {
     load().catch((caught) => setError(caught instanceof Error ? caught.message : 'Could not load salary structures'))
@@ -58,6 +62,7 @@ export function SalaryStructuresPage({ organizationId, currency }: { organizatio
   useEffect(() => {
     const timer = window.setTimeout(() => {
       setEmployeeQuery(employeeSearch.trim())
+      setEmployeePage(1)
       setPage(1)
     }, 250)
     return () => window.clearTimeout(timer)
@@ -129,6 +134,23 @@ export function SalaryStructuresPage({ organizationId, currency }: { organizatio
     })
   }
 
+  function resetForm() {
+    setEditingId(null)
+    setForm({
+      employee_id: '',
+      effective_from: new Date().toISOString().slice(0, 10),
+      effective_to: '',
+      appraisal_date: '',
+      next_appraisal_date: '',
+      notice_period: '',
+      service_agreement: false,
+      ctc: '60000.00',
+      basic: '30000.00',
+      hra: '15000.00',
+      note: '',
+    })
+  }
+
   async function approve(id: number) {
     if (!token) return
     try {
@@ -146,7 +168,7 @@ export function SalaryStructuresPage({ organizationId, currency }: { organizatio
     <>
       {error && <div className="error" role="alert">{error}</div>}
       {canEdit && <article className="table-card form-card">
-        <div className="table-heading"><div><p className="eyebrow">Compensation</p>        <h2>{editingId ? 'Edit pending structure' : 'New salary structure'}</h2></div></div>
+        <div className="table-heading"><div><p className="eyebrow">Compensation</p>        <h2>{editingId ? 'Edit salary structure' : 'New salary structure'}</h2></div></div>
         <form className="stack-form" onSubmit={(event) => void createStructure(event)}>
         {!editingId && <>
           <label>Find employee<input type="search" value={employeeSearch} onChange={(event) => setEmployeeSearch(event.target.value)} placeholder="Search name or employee number" /></label>
@@ -156,6 +178,7 @@ export function SalaryStructuresPage({ organizationId, currency }: { organizatio
               {employees.map((employee) => <option key={employee.id} value={employee.id}>{employee.employee_number} · {employee.name}</option>)}
             </select>
           </label>
+          <Pagination meta={employeeMeta} onPageChange={setEmployeePage} />
         </>}
         <div className="form-grid">
           <label>Effective from<input type="date" value={form.effective_from} onChange={(event) => setForm({ ...form, effective_from: event.target.value })} required /></label>
@@ -169,10 +192,10 @@ export function SalaryStructuresPage({ organizationId, currency }: { organizatio
         </div>
         <label className="checkbox"><input type="checkbox" checked={form.service_agreement} onChange={(event) => setForm({ ...form, service_agreement: event.target.checked })} /> Service agreement applies</label>
         <label>Appraisal note<input value={form.note} onChange={(event) => setForm({ ...form, note: event.target.value })} /></label>
-        <p className="muted">Basic and HRA are monthly payroll components. New structures remain pending until an administrator approves them.</p>
+        <p className="muted">Basic and HRA are monthly payroll components. New structures remain pending until an administrator approves them. Editing updates this structure in place; already-calculated payroll totals remain unchanged.</p>
         <div className="directory-actions">
           <button className="primary" type="submit" disabled={busy || (!editingId && !form.employee_id)}>{busy ? 'Saving…' : editingId ? 'Save changes' : 'Create pending structure'}</button>
-          {editingId && <button className="page-button" type="button" disabled={busy} onClick={() => setEditingId(null)}>Cancel</button>}
+          {editingId && <button className="page-button" type="button" disabled={busy} onClick={resetForm}>Cancel</button>}
         </div>
         </form>
       </article>}
@@ -191,7 +214,7 @@ export function SalaryStructuresPage({ organizationId, currency }: { organizatio
                   <td><StatusPill value={structure.status} /></td>
                   <td className="directory-actions">
                     <Link className="page-button" to={`/salary-structures/${structure.id}`}>Details</Link>
-                    {structure.status === 'pending' && canEdit && <button className="page-button" type="button" onClick={() => editStructure(structure)}>Edit</button>}
+                    {canEdit && <button className="page-button" type="button" onClick={() => editStructure(structure)}>Edit</button>}
                     {structure.status === 'pending' && canApprove && <button className="page-button" type="button" onClick={() => void approve(structure.id)}>Approve</button>}
                   </td>
                 </tr>

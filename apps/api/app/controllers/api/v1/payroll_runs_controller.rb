@@ -7,11 +7,22 @@ module Api
 
       def index
         runs = PayrollRun.where(organization_id: organization_scope_id).order(created_at: :desc)
-        _, records = paginated(runs)
+        pagy, records = paginated(runs)
         return if performed?
 
         exception_counts = PayrollItem.where(payroll_run_id: records.map(&:id), status: :exception).group(:payroll_run_id).count
-        render json: records.map { |run| payroll_run_json(run, exception_count: exception_counts[run.id] || 0) }
+        render json: {
+          data: records.map { |run| payroll_run_json(run, exception_count: exception_counts[run.id] || 0) },
+          meta: pagination_meta(pagy),
+          summary: {
+            run_count: pagy.count,
+            exception_count: PayrollItem.where(
+              payroll_run_id: PayrollRun.where(id: runs.except(:order).select(:id)),
+              status: :exception
+            ).count,
+            awaiting_approval_count: runs.where(status: [ :draft, :exceptions, :submitted, :approved ]).count
+          }
+        }
       end
 
       def show

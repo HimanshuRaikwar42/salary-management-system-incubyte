@@ -20,7 +20,7 @@ import { SalaryStructuresPage } from './pages/SalaryStructuresPage'
 import { SalaryStructureDetailPage } from './pages/SalaryStructureDetailPage'
 import { StatutoryPoliciesPage } from './pages/StatutoryPoliciesPage'
 import { UsersPage } from './pages/UsersPage'
-import type { Organization } from './types'
+import type { Organization, Paginated } from './types'
 import './App.css'
 
 function AuthenticatedApp() {
@@ -32,10 +32,10 @@ function AuthenticatedApp() {
 
   const loadOrganizations = useCallback(async (preferredId?: number) => {
     if (!token) return
-    const data = await api<Organization[]>('/organizations', token)
-    setOrganizations(data)
-    setSelected((current) => preferredId ?? (current && data.some((organization) => organization.id === current) ? current : data[0]?.id ?? null))
-    setOrganizationError(data.length === 0 ? 'This account is not assigned to an organization.' : null)
+    const result = await api<Paginated<Organization>>('/organizations?per_page=100', token)
+    setOrganizations(result.data)
+    setSelected((current) => preferredId ?? (current && result.data.some((organization) => organization.id === current) ? current : result.data[0]?.id ?? null))
+    setOrganizationError(result.data.length === 0 ? 'This account is not assigned to an organization.' : null)
   }, [token])
 
   useEffect(() => {

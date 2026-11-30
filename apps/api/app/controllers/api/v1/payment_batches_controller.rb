@@ -7,16 +7,21 @@ module Api
 
       def index
         batches = PaymentBatch.includes(:payroll_run).where(organization_id: organization_scope_id).order(created_at: :desc)
-        _, records = paginated(batches)
+        pagy, records = paginated(batches)
         return if performed?
 
-        render json: records.map { |batch| batch_json(batch) }
+        render json: { data: records.map { |batch| batch_json(batch) }, meta: pagination_meta(pagy) }
       end
 
       def show
         batch = find_batch
+        pagy, items = paginated(batch.payment_batch_items.includes(:employee).order(:id))
+        return if performed?
+
         render json: batch_json(batch).merge(
-          items: batch.payment_batch_items.includes(:employee).map { |item| item_json(item) }
+          items: items.map { |item| item_json(item) },
+          item_count: batch.payment_batch_items.count,
+          meta: pagination_meta(pagy)
         )
       end
 

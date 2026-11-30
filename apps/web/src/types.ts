@@ -65,6 +65,7 @@ export type Employee = {
   postal_code?: string | null
 }
 export type PageMeta = { page: number; per_page: number; total: number; total_pages: number }
+export type Paginated<T> = { data: T[]; meta: PageMeta }
 export type PayrollRun = {
   id: number
   organization_id: number
@@ -170,6 +171,7 @@ export type PaymentBatch = {
   payable_count: number
   total_minor: number
   currency: string
+  meta?: PageMeta
   items?: Array<{
     id: number
     employee_name: string
