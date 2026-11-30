@@ -31,7 +31,7 @@ class PaymentBatchService
           next if item.exception?
 
           profile = item.employee.salary_profile
-          missing = profile.nil? || !profile.verified? || profile.encrypted_account_number.blank? || profile.ifsc.blank? || profile.salary_account != true
+          missing = !self.class.verified_bank_profile?(profile)
           PaymentBatchItem.create!(
             payment_batch: batch,
             payroll_item: item,
@@ -42,7 +42,7 @@ class PaymentBatchService
             account_number_masked: mask(profile&.encrypted_account_number),
             ifsc: profile&.ifsc,
             status: missing ? :missing_bank : :payable,
-            failure_reason: missing ? "Missing verified bank details" : nil
+            failure_reason: missing ? self.class.missing_bank_reason(profile) : nil
           )
         end
 
@@ -83,11 +83,82 @@ class PaymentBatchService
     batch.reload
   end
 
+  def self.refresh_bank_details!(batch, actor:)
+    refreshed_count = 0
+    still_missing_count = 0
+
+    PaymentBatch.transaction do
+      batch.with_lock do
+        raise DomainError, "Only exported payment batches can refresh bank details" unless batch.exported?
+        raise DomainError, "Payment batch has no missing bank items to refresh" unless batch.payment_batch_items.missing_bank.exists?
+
+        batch.payment_batch_items.missing_bank.includes(employee: :salary_profile).find_each do |item|
+          profile = item.employee.salary_profile
+          if verified_bank_profile?(profile)
+            item.update!(
+              account_name: profile.account_name,
+              account_number: profile.encrypted_account_number,
+              account_number_masked: mask(profile.encrypted_account_number),
+              ifsc: profile.ifsc,
+              status: :payable,
+              failure_reason: nil
+            )
+            refreshed_count += 1
+          else
+            item.update!(failure_reason: missing_bank_reason(profile))
+            still_missing_count += 1
+          end
+        end
+
+        batch_items = batch.payment_batch_items
+        batch.update!(
+          item_count: batch_items.count,
+          payable_count: batch_items.payable.count,
+          total_minor: batch_items.payable.sum(:amount_minor),
+          export_csv: nil,
+          exported_at: Time.current
+        )
+      end
+    end
+
+    AuditLogger.record(
+      action: "payment_batch.bank_details_refreshed",
+      actor: actor,
+      organization: batch.organization,
+      subject: batch,
+      metadata: { refreshed_count: refreshed_count, still_missing_count: still_missing_count }
+    )
+    batch.reload
+  end
+
   private
 
-  def mask(number)
+  def self.verified_bank_profile?(profile)
+    profile&.verified? &&
+      profile.salary_account? &&
+      profile.account_name.present? &&
+      profile.encrypted_account_number.present? &&
+      profile.ifsc.present?
+  end
+
+  def self.missing_bank_reason(profile)
+    return "Missing payroll profile" unless profile
+    return "Payroll profile is not verified" unless profile.verified?
+    return "Salary bank account is not enabled" unless profile.salary_account?
+    return "Missing account holder name" if profile.account_name.blank?
+    return "Missing bank account number" if profile.encrypted_account_number.blank?
+    return "Missing IFSC / routing code" if profile.ifsc.blank?
+
+    "Missing verified bank details"
+  end
+
+  def self.mask(number)
     return nil if number.blank?
     visible = number.to_s[-4, 4]
-    "#{'*' * [number.to_s.length - 4, 0].max}#{visible}"
+    "#{'*' * [ number.to_s.length - 4, 0 ].max}#{visible}"
+  end
+
+  def mask(number)
+    self.class.mask(number)
   end
 end

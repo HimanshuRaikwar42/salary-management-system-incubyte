@@ -3,7 +3,7 @@ module Api
     class PaymentBatchesController < ApplicationController
       before_action :authenticate_api_user!
       before_action :require_hr!
-      before_action :require_admin!, only: [ :create, :export, :pay ]
+      before_action :require_admin!, only: [ :create, :export, :refresh_bank_details, :pay ]
 
       def index
         batches = PaymentBatch.includes(:payroll_run).where(organization_id: organization_scope_id).order(created_at: :desc)
@@ -48,6 +48,12 @@ module Api
                   disposition: "attachment"
       end
 
+      def refresh_bank_details
+        batch = find_batch
+        result = PaymentBatchService.refresh_bank_details!(batch, actor: current_user)
+        render json: batch_json(result)
+      end
+
       def pay
         batch = find_batch
         operation = enqueue_background_operation!(
@@ -82,6 +88,7 @@ module Api
           bank_format: batch.bank_format,
           item_count: batch.item_count,
           payable_count: batch.payable_count,
+          missing_bank_count: batch.payment_batch_items.missing_bank.count,
           total_minor: batch.total_minor,
           currency: batch.currency,
           exported_at: batch.exported_at,
@@ -93,6 +100,7 @@ module Api
       def item_json(item)
         {
           id: item.id,
+          employee_id: item.employee_id,
           employee_name: item.employee.name,
           employee_number: item.employee.employee_number,
           amount_minor: item.amount_minor,

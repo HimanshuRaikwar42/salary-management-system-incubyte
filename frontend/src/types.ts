@@ -169,11 +169,13 @@ export type PaymentBatch = {
   bank_format: string
   item_count: number
   payable_count: number
+  missing_bank_count?: number
   total_minor: number
   currency: string
   meta?: PageMeta
   items?: Array<{
     id: number
+    employee_id: number
     employee_name: string
     employee_number: string
     amount_minor: number

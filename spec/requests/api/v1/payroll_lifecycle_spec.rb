@@ -199,6 +199,76 @@ RSpec.describe "Payroll lifecycle API", type: :request do
     expect(actions).to eq([ "payroll_run.locked" ])
   end
 
+  it "refreshes missing bank items after payroll profiles are verified" do
+    profile = employee.salary_profile
+    profile.update!(status: :onboarding)
+    run = create(:payroll_run, organization: organization, status: :locked)
+    payroll_item = create(
+      :payroll_item,
+      payroll_run: run,
+      employee: employee,
+      gross_minor: 1_500_000,
+      deductions_minor: 0,
+      employer_cost_minor: 1_500_000,
+      net_minor: 1_500_000,
+      currency: "INR"
+    )
+    batch = PaymentBatch.create!(
+      organization: organization,
+      payroll_run: run,
+      created_by: admin,
+      status: :exported,
+      bank_format: "neft_csv",
+      currency: "INR",
+      item_count: 1,
+      payable_count: 0,
+      total_minor: 0
+    )
+    batch_item = PaymentBatchItem.create!(
+      payment_batch: batch,
+      payroll_item: payroll_item,
+      employee: employee,
+      amount_minor: payroll_item.net_minor,
+      account_name: employee.name,
+      account_number_masked: "************",
+      ifsc: nil,
+      status: :missing_bank,
+      failure_reason: "Missing verified bank details"
+    )
+    profile.update!(status: :verified)
+
+    post "/api/v1/payment_batches/#{batch.id}/refresh_bank_details", headers: login(admin), as: :json
+
+    expect(response).to have_http_status(:ok)
+    expect(response.parsed_body).to include(
+      "payable_count" => 1,
+      "missing_bank_count" => 0,
+      "total_minor" => payroll_item.net_minor
+    )
+    expect(batch_item.reload).to have_attributes(
+      status: "payable",
+      account_name: "Grace Hopper",
+      account_number: "998877665544",
+      ifsc: "ICIC0000456",
+      failure_reason: nil
+    )
+    expect(AuditEvent.order(:id).last.action).to eq("payment_batch.bank_details_refreshed")
+  end
+
+  it "only exposes missing bank refresh to administrators" do
+    batch = PaymentBatch.create!(
+      organization: organization,
+      payroll_run: create(:payroll_run, organization: organization),
+      bank_format: "neft_csv",
+      currency: "INR",
+      status: :exported
+    )
+
+    post "/api/v1/payment_batches/#{batch.id}/refresh_bank_details", headers: login(hr), as: :json
+
+    expect(response).to have_http_status(:forbidden)
+  end
+
   it "returns a pollable queued payroll preparation operation" do
     headers = login(hr)
     post "/api/v1/payroll_runs", params: { period: "2026-11" }, headers: headers, as: :json

@@ -32,6 +32,7 @@ Rails.application.routes.draw do
       resources :payment_batches, only: [:index, :show, :create] do
         member do
           get :export
+          post :refresh_bank_details
           post :pay
         end
       end

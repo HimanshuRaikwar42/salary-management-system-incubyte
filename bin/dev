@@ -1,2 +1,69 @@
-#!/usr/bin/env ruby
-exec "./bin/rails", "server", *ARGV
+#!/usr/bin/env bash
+set -euo pipefail
+
+processes=()
+redis_url="${REDIS_URL:-redis://127.0.0.1:6379/0}"
+default_redis_url="redis://127.0.0.1:6379/0"
+
+cleanup() {
+  local status=$?
+  trap - EXIT INT TERM
+
+  for pid in "${processes[@]}"; do
+    kill "$pid" 2>/dev/null || true
+  done
+  for pid in "${processes[@]}"; do
+    wait "$pid" 2>/dev/null || true
+  done
+
+  exit "$status"
+}
+
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+if ! redis-cli -u "$redis_url" ping >/dev/null 2>&1; then
+  if [[ "$redis_url" != "$default_redis_url" ]]; then
+    printf 'Redis is not reachable at REDIS_URL=%s\n' "$redis_url" >&2
+    exit 1
+  fi
+
+  printf 'Starting local Redis...\n'
+  redis-server --port 6379 &
+  processes+=("$!")
+
+  for attempt in {1..40}; do
+    if redis-cli -u "$redis_url" ping >/dev/null 2>&1; then
+      break
+    fi
+    if ! kill -0 "${processes[0]}" 2>/dev/null; then
+      printf 'Redis exited before it became ready.\n' >&2
+      exit 1
+    fi
+    sleep 0.25
+  done
+
+  if ! redis-cli -u "$redis_url" ping >/dev/null 2>&1; then
+    printf 'Redis did not become ready at %s\n' "$redis_url" >&2
+    exit 1
+  fi
+fi
+
+printf 'Starting Sidekiq, Rails, and Vite...\n'
+bin/jobs &
+processes+=("$!")
+(
+  cd frontend
+  exec ./node_modules/.bin/vite
+) &
+processes+=("$!")
+
+if curl --fail --silent "http://127.0.0.1:${PORT:-3000}/api/v1/health" >/dev/null; then
+  printf 'Rails is already responding on port %s; leaving that server running.\n' "${PORT:-3000}"
+else
+  bin/rails server &
+  processes+=("$!")
+fi
+
+wait -n "${processes[@]}"

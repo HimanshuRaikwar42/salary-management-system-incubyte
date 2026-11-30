@@ -29,14 +29,15 @@ bin/rails db:prepare
 npm --prefix frontend ci
 ```
 
-For frontend development with hot reload, run Rails and Vite in separate terminals:
+Run the full development stack—Redis, Sidekiq, Rails, and Vite—with one command:
 
 ```bash
-bin/rails server
-npm run web:dev
+bin/dev
 ```
 
-To build the UI and serve both UI and API from Rails:
+Open `http://localhost:5173/ui/` for the Vite UI; Rails serves the API at `http://localhost:3000`. If local Redis is not already running, `bin/dev` starts it and shuts it down when you stop the command with Ctrl+C. If you use a custom `REDIS_URL`, that Redis server must already be running. If Rails is already responding on port 3000, the launcher reuses it without trying to start a second server.
+
+To instead build the UI and serve it with the API from Rails:
 
 ```bash
 npm run web:build

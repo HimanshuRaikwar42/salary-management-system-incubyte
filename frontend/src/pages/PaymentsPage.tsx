@@ -14,8 +14,10 @@ export function PaymentsPage({ organizationId }: { organizationId: number | null
   const [page, setPage] = useState(1)
   const [meta, setMeta] = useState<PageMeta>({ page: 1, per_page: 25, total: 0, total_pages: 0 })
   const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
   const [paymentReference, setPaymentReference] = useState('')
   const [busy, setBusy] = useState(false)
+  const [refreshing, setRefreshing] = useState(false)
   const [operationId, setOperationId] = useState<number | null>(null)
   const [operationActive, setOperationActive] = useState(false)
   const canPay = user?.role === 'admin' || user?.role === 'super_admin'
@@ -65,6 +67,23 @@ export function PaymentsPage({ organizationId }: { organizationId: number | null
     }
   }
 
+  async function refreshBankDetails() {
+    if (!token || !selected || refreshing) return
+    setRefreshing(true)
+    setError(null)
+    setNotice(null)
+    try {
+      const updated = await api<PaymentBatch>(`/payment_batches/${selected.id}/refresh_bank_details`, token, { method: 'POST' })
+      setBatches((current) => current.map((batch) => batch.id === updated.id ? { ...batch, ...updated } : batch))
+      await openBatch(updated.id)
+      setNotice('Bank status updated from the employees’ saved profiles. Download a new bank CSV before submitting this batch to your bank.')
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Could not refresh bank details')
+    } finally {
+      setRefreshing(false)
+    }
+  }
+
   async function markPaid() {
     if (!token || !selected || busy) return
     setBusy(true)
@@ -87,6 +106,7 @@ export function PaymentsPage({ organizationId }: { organizationId: number | null
   return (
     <>
       {error && <div className="error" role="alert">{error}</div>}
+      {notice && <div className="success" role="status">{notice}</div>}
       {operationId !== null && token && <BackgroundOperationNotice operationId={operationId} token={token} onFinished={operationFinished} />}
       <article className="table-card">
         <div className="table-heading"><div><p className="eyebrow">Disbursement</p><h2>Payment batches</h2></div></div>
@@ -119,6 +139,11 @@ export function PaymentsPage({ organizationId }: { organizationId: number | null
             <div><p className="eyebrow">Batch #{selected.id}</p><h2>Bank file preview</h2></div>
             {canPay && selected.status === 'exported' && (
               <div className="directory-actions">
+                {(selected.missing_bank_count || 0) > 0 && (
+                  <button className="page-button" type="button" disabled={refreshing || busy || operationActive} onClick={() => void refreshBankDetails()}>
+                    {refreshing ? 'Checking…' : `Update missing bank status (${selected.missing_bank_count})`}
+                  </button>
+                )}
                 <label className="search-label">Bank reference
                   <input value={paymentReference} maxLength={100} onChange={(event) => setPaymentReference(event.target.value)} />
                 </label>
@@ -128,7 +153,7 @@ export function PaymentsPage({ organizationId }: { organizationId: number | null
           </div>
           <div className="table-wrap">
             <table>
-              <thead><tr><th>Employee</th><th>Account</th><th>IFSC</th><th>Amount</th><th>Status</th></tr></thead>
+              <thead><tr><th>Employee</th><th>Account</th><th>IFSC</th><th>Amount</th><th>Status</th><th>Action</th></tr></thead>
               <tbody>
                 {(selected.items || []).map((item) => (
                   <tr key={item.id}>
@@ -136,7 +161,12 @@ export function PaymentsPage({ organizationId }: { organizationId: number | null
                     <td>{item.account_number_masked || '—'}</td>
                     <td>{item.ifsc || '—'}</td>
                     <td>{formatMoney(item.amount_minor, selected.currency)}</td>
-                    <td><StatusPill value={item.status} /></td>
+                    <td><StatusPill value={item.status} />{item.failure_reason && <div className="muted">{item.failure_reason}</div>}</td>
+                    <td>{canPay && selected.status === 'exported' && item.status === 'missing_bank' && (
+                      <button className="page-button" type="button" disabled={refreshing || busy || operationActive} onClick={() => void refreshBankDetails()}>
+                        {refreshing ? 'Checking…' : 'Recheck status'}
+                      </button>
+                    )}</td>
                   </tr>
                 ))}
               </tbody>
