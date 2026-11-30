@@ -186,9 +186,9 @@ export function StatutoryPoliciesPage({ organizationId, organizationCountry = ''
           <form className="stack-form" onSubmit={(event) => void createPolicy(event)}>
             <div className="form-grid">
               <label>Name<input required value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} /></label>
-              <label>Country code<input required value={form.country_code} maxLength={2} onChange={(event) => setForm({ ...form, country_code: event.target.value.toUpperCase() })} /></label>
+              <label>Country code<input required value={form.country_code} maxLength={2} pattern="[A-Za-z]{2}" title="Enter a two-letter country code" onChange={(event) => setForm({ ...form, country_code: event.target.value.toUpperCase() })} /></label>
               <label>Effective from<input required type="date" value={form.effective_from} onChange={(event) => setForm({ ...form, effective_from: event.target.value })} /></label>
-              <label>Effective to<input type="date" value={form.effective_to} onChange={(event) => setForm({ ...form, effective_to: event.target.value })} /></label>
+              <label>Effective to<input type="date" min={form.effective_from} value={form.effective_to} onChange={(event) => setForm({ ...form, effective_to: event.target.value })} /></label>
               <label>PF employee rate (%)<input type="number" min="0" max="100" step="0.0001" value={form.pf_employee_rate} onChange={(event) => setForm({ ...form, pf_employee_rate: event.target.value })} /></label>
               <label>PF employer rate (%)<input type="number" min="0" max="100" step="0.0001" value={form.pf_employer_rate} onChange={(event) => setForm({ ...form, pf_employer_rate: event.target.value })} /></label>
               <label>PF wage ceiling<input type="number" min="0" step="0.01" value={form.pf_wage_ceiling} onChange={(event) => setForm({ ...form, pf_wage_ceiling: event.target.value })} /></label>

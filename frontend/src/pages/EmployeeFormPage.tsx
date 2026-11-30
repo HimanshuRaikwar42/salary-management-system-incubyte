@@ -146,8 +146,8 @@ export function EmployeeFormPage({ organizationId, organizationCountry }: { orga
     }
   }
 
-  function field(key: keyof EmployeeForm, label: string, type = 'text', required = false) {
-    return <label key={key}>{label}<input required={required} type={type} value={form[key]} onChange={(event) => setForm({ ...form, [key]: event.target.value })} /></label>
+  function field(key: keyof EmployeeForm, label: string, type = 'text', required = false, min?: string) {
+    return <label key={key}>{label}<input required={required} min={min} type={type} value={form[key]} onChange={(event) => setForm({ ...form, [key]: event.target.value })} /></label>
   }
 
   if (loading) return <p>Loading employee…</p>
@@ -164,7 +164,7 @@ export function EmployeeFormPage({ organizationId, organizationCountry }: { orga
             {field('last_name', 'Last name', 'text', true)}
             {field('email', 'Work email', 'email', true)}
             {field('phone', 'Phone', 'tel')}
-            {field('country_code', 'Payroll country code', 'text', true)}
+            <label>Payroll country code<input required type="text" maxLength={2} pattern="[A-Za-z]{2}" title="Enter a two-letter country code" value={form.country_code} onChange={(event) => setForm({ ...form, country_code: event.target.value.toUpperCase() })} /></label>
             {field('date_of_birth', 'Date of birth', 'date')}
             <label>Gender<select value={form.gender} onChange={(event) => setForm({ ...form, gender: event.target.value })}><option value="">Not specified</option><option value="female">Female</option><option value="male">Male</option><option value="non_binary">Non-binary</option><option value="prefer_not_to_say">Prefer not to say</option></select></label>
             {field('department', 'Department')}
@@ -172,8 +172,8 @@ export function EmployeeFormPage({ organizationId, organizationCountry }: { orga
             <label>Employment type<select value={form.employment_type} onChange={(event) => setForm({ ...form, employment_type: event.target.value })}><option value="">Not specified</option><option value="full_time">Full-time</option><option value="part_time">Part-time</option><option value="contract">Contract</option><option value="intern">Intern</option></select></label>
             <label>Employment status<select value={form.employment_status} onChange={(event) => setForm({ ...form, employment_status: event.target.value })}><option value="active">Active</option><option value="on_leave">On leave</option><option value="suspended">Suspended</option><option value="separated">Separated</option></select></label>
             {field('joining_date', 'Joining date', 'date')}
-            {field('confirmation_date', 'Confirmation date', 'date')}
-            {field('separation_date', 'Separation date', 'date')}
+            {field('confirmation_date', 'Confirmation date', 'date', false, form.joining_date || undefined)}
+            {field('separation_date', 'Separation date', 'date', false, form.joining_date || undefined)}
             {field('manager_id', 'Manager employee ID', 'number')}
             {field('work_location', 'Work location')}
             {field('address_line1', 'Address')}

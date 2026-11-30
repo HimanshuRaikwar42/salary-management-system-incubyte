@@ -10,7 +10,7 @@ class PayrollRun < ApplicationRecord
   enum :run_type, { regular: 0, final_settlement: 1, correction: 2 }
   enum :status, { draft: 0, exceptions: 1, submitted: 2, approved: 3, locked: 4, paid: 5, voided: 6 }
 
-  validates :period, presence: true, format: { with: /\A\d{4}-\d{2}\z/ }
+  validates :period, presence: true, format: { with: /\A\d{4}-(0[1-9]|1[0-2])\z/ }
   validates :run_type, uniqueness: { scope: [:organization_id, :period] }
 
   def recalculate_totals!

@@ -7,7 +7,7 @@ class AttendanceRecord < ApplicationRecord
 
   enum :status, { rejected: 0, approved: 1, pending: 2 }
 
-  validates :period, presence: true, format: { with: /\A\d{4}-\d{2}\z/ }
+  validates :period, presence: true, format: { with: /\A\d{4}-(0[1-9]|1[0-2])\z/ }
   validates :employee_id, uniqueness: { scope: :period }
   validates :present_days, :lop_days, :compoff_days, numericality: { greater_than_or_equal_to: 0, less_than_or_equal_to: 31 }
   validate :employee_belongs_to_organization

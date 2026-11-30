@@ -5,6 +5,6 @@ class AttendanceImport < ApplicationRecord
 
   enum :status, { received: 0, processed: 1, failed: 2 }
 
-  validates :period, presence: true, format: { with: /\A\d{4}-\d{2}\z/ }
+  validates :period, presence: true, format: { with: /\A\d{4}-(0[1-9]|1[0-2])\z/ }
   validates :source, presence: true
 end

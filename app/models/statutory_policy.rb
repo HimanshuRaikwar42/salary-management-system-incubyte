@@ -4,7 +4,7 @@ class StatutoryPolicy < ApplicationRecord
   enum :status, { draft: 0, active: 1, archived: 2 }
 
   validates :name, :country_code, :effective_from, presence: true
-  validates :country_code, length: { is: 2 }
+  validates :country_code, format: { with: /\A[A-Z]{2}\z/ }
   validates :effective_to, comparison: { greater_than_or_equal_to: :effective_from }, allow_nil: true
   validates :pf_employee_rate, :pf_employer_rate, :esic_employee_rate, :esic_employer_rate, :tds_rate,
             numericality: { greater_than_or_equal_to: 0, less_than_or_equal_to: 100 }

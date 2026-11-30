@@ -24,6 +24,13 @@ RSpec.describe PayrollRun, type: :model do
     expect(run).not_to be_valid
   end
 
+  it "rejects a period with an invalid month" do
+    run = build(:payroll_run, organization: organization, period: "2026-13")
+
+    expect(run).not_to be_valid
+    expect(run.errors.attribute_names).to include(:period)
+  end
+
   it "recalculates all aggregate totals from payroll items" do
     run = create(:payroll_run, organization: organization, period: "2026-11", run_type: :regular)
     employee = create(

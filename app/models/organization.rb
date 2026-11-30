@@ -11,8 +11,8 @@ class Organization < ApplicationRecord
 
   validates :name, :country_code, :default_currency, presence: true
   validates :name, uniqueness: true
-  validates :country_code, length: { is: 2 }, allow_blank: true
-  validates :default_currency, length: { is: 3 }, allow_blank: true
+  validates :country_code, format: { with: /\A[A-Z]{2}\z/ }, allow_blank: true
+  validates :default_currency, format: { with: /\A[A-Z]{3}\z/ }, allow_blank: true
 
   before_validation :normalize_codes
 

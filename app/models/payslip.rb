@@ -5,7 +5,7 @@ class Payslip < ApplicationRecord
   belongs_to :payroll_item
   belongs_to :employee
 
-  validates :period, presence: true
+  validates :period, presence: true, format: { with: /\A\d{4}-(0[1-9]|1[0-2])\z/ }
   validates :payroll_item_id, uniqueness: true
 
   def ensure_pdf!
