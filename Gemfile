@@ -60,7 +60,7 @@ gem "devise", "~> 5.0"
 gem "devise-jwt", "~> 0.13.0"
 
 gem "sidekiq", "~> 7.3"
-gem "connection_pool", "< 3.0"
+gem "connection_pool", "< 4.0"
 
 gem "prawn", "~> 2.5"
 gem "prawn-table", "~> 0.2.2"
