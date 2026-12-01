@@ -18,6 +18,6 @@ class CreatePayrollItems < ActiveRecord::Migration[8.1]
 
       t.timestamps
     end
-    add_index :payroll_items, [:payroll_run_id, :employee_id], unique: true
+    add_index :payroll_items, [ :payroll_run_id, :employee_id ], unique: true
   end
 end

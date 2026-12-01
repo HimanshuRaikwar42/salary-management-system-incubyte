@@ -16,8 +16,8 @@ module Attendance
     def call
       record = @attendance_record == :lookup ? AttendanceRecord.find_by(employee: @employee, period: @period) : @attendance_record
       if record
-        payable = [@period_days + record.compoff_days.to_d - record.lop_days.to_d, 0.to_d].max
-        payable = [@period_days, payable].min
+        payable = [ @period_days + record.compoff_days.to_d - record.lop_days.to_d, 0.to_d ].max
+        payable = [ @period_days, payable ].min
         return Result.new(
           present_days: record.present_days,
           lop_days: record.lop_days,

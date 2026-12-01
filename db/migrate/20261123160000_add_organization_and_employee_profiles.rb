@@ -23,7 +23,7 @@ class AddOrganizationAndEmployeeProfiles < ActiveRecord::Migration[8.1]
     add_column :employees, :state, :string
     add_column :employees, :postal_code, :string
 
-    add_index :statutory_policies, [:organization_id, :country_code, :status, :effective_from],
+    add_index :statutory_policies, [ :organization_id, :country_code, :status, :effective_from ],
               name: "index_statutory_policies_on_org_country_status_date"
     add_column :payslips, :employee_snapshot, :text
     add_column :payslips, :organization_snapshot, :text

@@ -15,7 +15,7 @@ class User < ApplicationRecord
   validate :employee_belongs_to_organization
 
   before_create :ensure_jti
-  validates :active, inclusion: { in: [true, false] }
+  validates :active, inclusion: { in: [ true, false ] }
 
   def employee_belongs_to_organization
     return unless employee?

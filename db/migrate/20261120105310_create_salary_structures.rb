@@ -18,7 +18,7 @@ class CreateSalaryStructures < ActiveRecord::Migration[8.1]
       t.datetime :approved_at
       t.references :approved_by, null: true, foreign_key: { to_table: :employees }
 
-      t.index [:employee_id, :effective_from]
+      t.index [ :employee_id, :effective_from ]
 
       t.timestamps
     end

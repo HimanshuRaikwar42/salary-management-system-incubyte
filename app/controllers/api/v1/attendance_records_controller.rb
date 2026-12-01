@@ -2,7 +2,7 @@ module Api
   module V1
     class AttendanceRecordsController < ApplicationController
       before_action :authenticate_api_user!
-      before_action :require_hr!, only: [:approve, :reject]
+      before_action :require_hr!, only: [ :approve, :reject ]
 
       def index
         scope = if current_user.employee?

@@ -37,7 +37,7 @@ class SalaryStructureService
     scope = employee.salary_structures.active.where("effective_to IS NULL OR effective_to >= ?", effective_from)
     scope = scope.where.not(id: except.id) if except
     scope.find_each do |existing|
-      closing_on = [existing.effective_to, effective_from - 1.day].compact.min
+      closing_on = [ existing.effective_to, effective_from - 1.day ].compact.min
       attrs = { status: :inactive }
       attrs[:effective_to] = closing_on if closing_on && closing_on >= existing.effective_from
       existing.update!(attrs)

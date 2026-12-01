@@ -3,7 +3,7 @@ module Api
     class SalaryStructuresController < ApplicationController
       before_action :authenticate_api_user!
       before_action :require_hr!
-      before_action :require_admin!, only: [:approve]
+      before_action :require_admin!, only: [ :approve ]
 
       def index
         scope = SalaryStructure.includes(:employee).where(organization_id: organization_scope_id).order(effective_from: :desc)

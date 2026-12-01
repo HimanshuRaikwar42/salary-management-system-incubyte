@@ -10,15 +10,15 @@ Rails.application.routes.draw do
       post "login", to: "sessions#create"
       delete "logout", to: "sessions#destroy"
       get "me", to: "sessions#show"
-      resources :organizations, only: [:index, :show, :create, :update, :destroy]
-      resources :users, only: [:index, :create, :update, :destroy]
-      resources :employees, only: [:index, :show, :create, :update, :destroy] do
+      resources :organizations, only: [ :index, :show, :create, :update, :destroy ]
+      resources :users, only: [ :index, :create, :update, :destroy ]
+      resources :employees, only: [ :index, :show, :create, :update, :destroy ] do
         member { post :verify_payroll_profile }
       end
-      resources :salary_structures, only: [:index, :show, :create, :update] do
+      resources :salary_structures, only: [ :index, :show, :create, :update ] do
         member { post :approve }
       end
-      resources :payroll_runs, only: [:index, :show, :create] do
+      resources :payroll_runs, only: [ :index, :show, :create ] do
         member do
           post :recalculate
           post :submit
@@ -26,26 +26,26 @@ Rails.application.routes.draw do
           post :lock
         end
       end
-      resources :payslips, only: [:index, :show] do
+      resources :payslips, only: [ :index, :show ] do
         member { get :pdf }
       end
-      resources :payment_batches, only: [:index, :show, :create] do
+      resources :payment_batches, only: [ :index, :show, :create ] do
         member do
           get :export
           post :refresh_bank_details
           post :pay
         end
       end
-      resources :statutory_policies, only: [:index, :show, :create, :update, :destroy] do
+      resources :statutory_policies, only: [ :index, :show, :create, :update, :destroy ] do
         member do
           post :activate
           post :deactivate
         end
       end
-      resources :audit_events, only: [:index]
-      resources :background_operations, only: [:show]
-      resources :attendance_imports, only: [:index, :show, :create]
-      resources :attendance_records, only: [:index, :create] do
+      resources :audit_events, only: [ :index ]
+      resources :background_operations, only: [ :show ]
+      resources :attendance_imports, only: [ :index, :show, :create ]
+      resources :attendance_records, only: [ :index, :create ] do
         member do
           post :approve
           post :reject

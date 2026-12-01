@@ -66,8 +66,9 @@ RSpec.describe "Administration API", type: :request do
 
   it "allows organization admins to create HR users but not organizations or other admins" do
     headers = login(admin)
+    other_organization = create(:organization, name: "Other Administration Org")
     post "/api/v1/users", params: {
-      organization_id: organization.id,
+      organization_id: other_organization.id,
       email: "new-hr@example.com",
       role: "hr",
       password: "SecurePass123!"

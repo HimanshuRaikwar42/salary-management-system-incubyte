@@ -13,7 +13,7 @@ class BankExportService
   ].freeze
 
   def self.render(batch)
-    rows = [csv_row(HEADERS)]
+    rows = [ csv_row(HEADERS) ]
     batch.payment_batch_items.includes(:employee, payroll_item: :payroll_run).find_each do |item|
       next unless item.payable? || item.paid?
 

@@ -16,6 +16,6 @@ class CreatePayrollRuns < ActiveRecord::Migration[8.1]
 
       t.timestamps
     end
-    add_index :payroll_runs, [:organization_id, :period, :run_type], unique: true
+    add_index :payroll_runs, [ :organization_id, :period, :run_type ], unique: true
   end
 end

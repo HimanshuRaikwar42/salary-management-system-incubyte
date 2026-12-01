@@ -3,7 +3,7 @@ module Api
     class EmployeesController < ApplicationController
       before_action :authenticate_api_user!
       before_action :require_hr!
-      before_action :require_admin!, only: [:verify_payroll_profile]
+      before_action :require_admin!, only: [ :verify_payroll_profile ]
 
       def index
         organization_id = current_user.super_admin? ? params[:organization_id] : current_user.organization_id
@@ -28,7 +28,7 @@ module Api
       def show
         employee = scoped_employees.includes(
           :organization, :manager, :user, :salary_profile, :salary_structures,
-          :payslips, :attendance_records, payroll_items: [:payroll_run, :payslip]
+          :payslips, :attendance_records, payroll_items: [ :payroll_run, :payslip ]
         ).find(params[:id])
         render json: employee_json(employee).merge(
           organization: organization_json(employee.organization),
@@ -182,7 +182,7 @@ module Api
       def mask_account_number(value)
         return nil if value.blank?
 
-        "#{'*' * [value.length - 4, 0].max}#{value.last(4)}"
+        "#{'*' * [ value.length - 4, 0 ].max}#{value.last(4)}"
       end
 
       def salary_structure_json(structure)

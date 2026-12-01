@@ -68,6 +68,6 @@ class PayslipGenerationService
   def self.mask_account_number(value)
     return if value.blank?
 
-    "#{'*' * [value.length - 4, 0].max}#{value.last(4)}"
+    "#{'*' * [ value.length - 4, 0 ].max}#{value.last(4)}"
   end
 end

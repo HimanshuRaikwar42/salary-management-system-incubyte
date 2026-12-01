@@ -67,7 +67,7 @@ module Api
           id: payslip.id,
           employee_id: payslip.employee_id,
           organization_id: payslip.organization_id,
-          employee_name: [employee_snapshot["first_name"], employee_snapshot["last_name"]].compact_blank.join(" "),
+          employee_name: [ employee_snapshot["first_name"], employee_snapshot["last_name"] ].compact_blank.join(" "),
           employee_number: employee_snapshot["employee_number"],
           period: payslip.period,
           gross_minor: payslip.gross_minor,

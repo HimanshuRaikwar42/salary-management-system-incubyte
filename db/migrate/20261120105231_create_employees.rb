@@ -12,7 +12,7 @@ class CreateEmployees < ActiveRecord::Migration[8.1]
       t.date :separation_date
       t.references :manager, null: true, foreign_key: { to_table: :employees }
 
-      t.index [:organization_id, :employee_number], unique: true
+      t.index [ :organization_id, :employee_number ], unique: true
 
       t.timestamps
     end

@@ -31,7 +31,7 @@ class CreatePayrollOperations < ActiveRecord::Migration[8.1]
       t.text :notes
       t.timestamps
     end
-    add_index :statutory_policies, [:organization_id, :effective_from]
+    add_index :statutory_policies, [ :organization_id, :effective_from ]
 
     create_table :audit_events do |t|
       t.references :organization, foreign_key: true
@@ -43,8 +43,8 @@ class CreatePayrollOperations < ActiveRecord::Migration[8.1]
       t.string :ip_address
       t.timestamps
     end
-    add_index :audit_events, [:organization_id, :created_at]
-    add_index :audit_events, [:subject_type, :subject_id]
+    add_index :audit_events, [ :organization_id, :created_at ]
+    add_index :audit_events, [ :subject_type, :subject_id ]
     add_index :audit_events, :action
 
     create_table :payslips do |t|
@@ -61,7 +61,7 @@ class CreatePayrollOperations < ActiveRecord::Migration[8.1]
       t.datetime :generated_at
       t.timestamps
     end
-    add_index :payslips, [:organization_id, :period]
+    add_index :payslips, [ :organization_id, :period ]
 
     create_table :payment_batches do |t|
       t.references :organization, null: false, foreign_key: true
@@ -104,7 +104,7 @@ class CreatePayrollOperations < ActiveRecord::Migration[8.1]
       t.integer :created_by_id
       t.timestamps
     end
-    add_index :attendance_imports, [:organization_id, :period]
+    add_index :attendance_imports, [ :organization_id, :period ]
 
     create_table :attendance_records do |t|
       t.references :organization, null: false, foreign_key: true
@@ -118,6 +118,6 @@ class CreatePayrollOperations < ActiveRecord::Migration[8.1]
       t.string :external_id
       t.timestamps
     end
-    add_index :attendance_records, [:employee_id, :period], unique: true
+    add_index :attendance_records, [ :employee_id, :period ], unique: true
   end
 end

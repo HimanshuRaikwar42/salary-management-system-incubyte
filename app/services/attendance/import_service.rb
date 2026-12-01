@@ -66,7 +66,7 @@ module Attendance
           present_days = parse_days(attrs[:present_days])
           lop_days = parse_days(attrs[:lop_days])
           compoff_days = parse_days(attrs[:compoff_days])
-          if [present_days, lop_days, compoff_days].any?(&:nil?)
+          if [ present_days, lop_days, compoff_days ].any?(&:nil?)
             errors += 1
             error_messages << "Row #{index + 1}: attendance days must be numbers between 0 and 31"
             next
@@ -99,7 +99,7 @@ module Attendance
           status: errors == @records.length ? :failed : :processed,
           record_count: @records.length - errors,
           error_count: errors,
-          notes: [@notes, *error_messages].compact.join("\n")
+          notes: [ @notes, *error_messages ].compact.join("\n")
         )
       end
 

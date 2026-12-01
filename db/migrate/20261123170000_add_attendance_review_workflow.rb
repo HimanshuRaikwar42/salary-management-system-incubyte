@@ -8,6 +8,6 @@ class AddAttendanceReviewWorkflow < ActiveRecord::Migration[8.1]
       table.text :review_notes
     end
 
-    add_index :attendance_records, [:organization_id, :period, :status], name: "index_attendance_records_for_review"
+    add_index :attendance_records, [ :organization_id, :period, :status ], name: "index_attendance_records_for_review"
   end
 end

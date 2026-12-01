@@ -19,7 +19,7 @@ class Employee < ApplicationRecord
   validate :employment_dates_are_ordered
 
   def name
-    [first_name, last_name].compact_blank.join(" ")
+    [ first_name, last_name ].compact_blank.join(" ")
   end
 
   before_validation :normalize_country_code

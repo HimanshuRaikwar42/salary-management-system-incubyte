@@ -32,15 +32,15 @@ module Api
 
       def update
         user = manageable_user
-        attributes = user_params.except(:organization_id, :employee_id, :role, :password_confirmation)
+        attributes = user_params.except(:password_confirmation)
         attributes[:password_confirmation] = user_params[:password_confirmation] if user_params[:password].present? && user_params[:password_confirmation].present?
         if current_user.super_admin?
-          organization = user_params[:organization_id].present? ? Organization.active.find(user_params[:organization_id]) : user.organization
-          role = user_params[:role].present? ? permitted_role : user.role
+          organization = params[:organization_id].present? ? Organization.active.find(params[:organization_id]) : user.organization
+          role = params[:role].present? ? permitted_role : user.role
           attributes[:organization] = organization
           attributes[:role] = role
           attributes[:employee] = if role.to_s == "employee"
-            if user_params[:employee_id].present? || user.employee.nil? || organization.id != user.organization_id
+            if params[:employee_id].present? || user.employee.nil? || organization.id != user.organization_id
               employee_for_user(role, organization)
             else
               user.employee
@@ -64,12 +64,12 @@ module Api
       private
 
       def user_params
-        params.permit(:organization_id, :employee_id, :role, :email, :password, :password_confirmation, :active)
+        params.permit(:email, :password, :password_confirmation, :active)
       end
 
       def organization_for_create(role)
         if current_user.super_admin?
-          Organization.active.find(user_params.fetch(:organization_id))
+          Organization.active.find(params.require(:organization_id))
         else
           raise DomainError, "Administrators can only add HR or employee users" unless %w[hr employee].include?(role.to_s)
 
@@ -78,7 +78,7 @@ module Api
       end
 
       def permitted_role
-        requested_role = user_params.fetch(:role).to_s
+        requested_role = params.require(:role).to_s
         permitted_roles = current_user.super_admin? ? %w[admin hr employee] : %w[hr employee]
         raise DomainError, "Only Admin, HR or employee accounts can be provisioned" unless permitted_roles.include?(requested_role)
 
@@ -88,7 +88,7 @@ module Api
       def employee_for_user(role, organization)
         return nil unless role.to_s == "employee"
 
-        organization.employees.active.find(user_params.fetch(:employee_id))
+        organization.employees.active.find(params.require(:employee_id))
       end
 
       def manageable_user
