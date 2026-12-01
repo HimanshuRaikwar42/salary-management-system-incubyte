@@ -34,7 +34,7 @@ group :development, :test do
   gem "cancancan", "~> 3.6"
   gem "factory_bot_rails", "~> 6.5"
   gem "rspec-rails", "~> 8.0"
-  gem "shoulda-matchers", "~> 6.5"
+  gem "shoulda-matchers", "~> 8.0"
 
   # See https://guides.rubyonrails.org/debugging_rails_applications.html#debugging-with-the-debug-gem
   gem "debug", platforms: %i[ mri windows ], require: "debug/prelude"
