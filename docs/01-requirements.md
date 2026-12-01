@@ -1,110 +1,70 @@
-# 1. Requirements
+# Product Requirements: Salary Management System
 
-## 1.1 Goal
+## Goal and persona
 
-Build an end-to-end employee salary management platform for ACME's HR organization. The system will support an organization with 10,000 employees, potentially spread across multiple countries and legal entities, and allow users to understand and manage how employee pay is composed and disbursed.
+Help ACME's HR Manager replace spreadsheet-based salary administration with a
+web application that manages compensation and payroll for up to 10,000 employees
+across countries. HR should be able to maintain employee pay data, run payroll,
+resolve exceptions, and explain gross pay, deductions, employer costs, and net
+pay for a given employee and pay period.
 
-## 1.2 Primary persona
+## MVP scope
 
-**HR Manager**
+- Search, paginate, and maintain organization-scoped employee records and
+  payroll profiles, including effective-dated salary structures.
+- Configure country-specific statutory policies and import or review monthly
+  attendance records used by payroll.
+- Prepare payroll asynchronously; show calculated totals and exceptions; allow
+  authorized users to recalculate and submit a run for approval.
+- Enforce approval and lock steps before generating payslips and payment
+  batches. Export a bank CSV and record a manual payment reference; do not
+  initiate a bank transfer.
+- Provide role-based access for Super Admin, Admin, HR, and Employee users,
+  organization boundaries, and audit events for important changes.
+- Seed repeatable demo data at 1,000, 5,000, and 10,000 employee sizes.
 
-Needs to:
+## Deliberate exclusions
 
-- view and manage employee salary profiles;
-- create, update, and approve compensation changes;
-- prepare, validate, approve, and release a monthly payroll;
-- identify missing bank, statutory, or leave/attendance data;
-- understand gross payroll, deductions, employer contributions, and net pay;
-- answer HR/finance questions by employee, department, organization, country, and period;
-- download payslips, payroll registers, and payment files;
-- recover or audit historical decisions.
+- **Live bank payments or settlement guarantees:** require provider contracts,
+  credentials, reconciliation, and operational controls; the MVP exports a
+  payment file and records a manual outcome.
+- **Automated statutory filings or a universal tax engine:** rules vary by
+  jurisdiction and require qualified local review. Policies are configurable;
+  this software is not legal or tax advice.
+- **Benefits, equity, expenses, advanced variable compensation, and accounting
+  journal integrations:** these are separate product domains and are not
+  required to validate the core salary-to-payroll workflow.
+- **Building an attendance system:** the MVP accepts monthly attendance
+  submissions/imports rather than replacing source timekeeping products.
+- **XLSX reporting and arbitrary analytics:** prioritize core payroll totals,
+  exceptions, payslips, and CSV payment export before a general reporting
+  platform.
+- **Production deployment or a recorded demo as part of application behavior:**
+  these are submission/delivery artifacts and must be provided for the chosen
+  hosting environment separately.
 
-## 1.3 Secondary personas
+## Acceptance and quality
 
-- **Payroll Administrator:** prepares and recalculates payroll, corrects source data, and submits payroll for approval.
-- **HR Operations:** maintains employee, bank, PF/UAN/ESIC, and compensation information.
-- **Payroll Approver/Finance:** validates totals, reviews exceptions, and authorizes disbursement.
-- **Employee:** views own payslip and salary/payment details where permitted.
-- **System Administrator:** manages organizations, users, roles, integrations, and policies.
-- **Auditor:** has read-only access to payroll records, snapshots, changes, and approvals.
+- The 10,000-employee seed profile completes repeatably without deleting
+  unrelated organizations.
+- Lists are paginated; organization and role authorization is enforced by the
+  API, not only by frontend navigation.
+- Payroll totals use integer minor currency units; net pay equals gross pay
+  less employee deductions, with employer costs tracked separately.
+- Payroll and payslip records retain the inputs/results needed to explain a
+  locked run, and important access or state changes are auditable.
+- Automated model, request, and service tests cover core calculations,
+  authorization, and workflow transitions; CI runs the test and frontend build
+  checks.
 
-## 1.4 Scope
+## Assumptions and limitations
 
-### Employee compensation
-
-- Employee identity and organization/department/location mapping.
-- Bank and payment account details.
-- Salary-account designation.
-- PF applicability and PF/UAN number.
-- ESIC applicability and ESIC/UAN number.
-- Salary status: onboarding, verified, hold, or final settlement.
-- Effective-dated compensation structures.
-- CTC, basic, HRA, special earnings, deductions, incentives, and encashments.
-- Appraisal date, next appraisal date, notice period, and service agreement.
-- Import/export and bulk operations with validation previews.
-
-### Payroll cycle
-
-- Select organization and payroll period.
-- Find an eligible salary structure for each employee on the payroll effective date.
-- Import approved leave and attendance information.
-- Produce an immutable payroll run and employee pay records.
-- Apply LOP, compensatory off, incentives, leave encashment, and advances.
-- Calculate gross salary, employee deductions, employer contributions, and net salary.
-- Review totals and exceptions.
-- Lock a version after approval.
-- Generate bank/payment files and mark payment outcomes.
-- Generate payslips and reports.
-
-### Reporting and analytics
-
-- Monthly payroll summary.
-- Headcount and salary coverage.
-- Gross-to-net reconciliation.
-- PF, ESIC, professional tax, TDS, and statutory summaries.
-- Department/location/organization comparisons.
-- Pending salary structures and appraisal schedules.
-- Suspended/on-separation employees.
-- Payroll exceptions and approval status.
-- Export to CSV/XLSX/PDF.
-
-## 1.5 Functional acceptance criteria
-
-1. 10,000 employees can be seeded deterministically and displayed without degrading critical list pages.
-2. An HR user can maintain the salary information and effective-dated structures of an authorized employee.
-3. A payroll run can be prepared for an organization and period exactly once unless explicitly rerun.
-4. Payroll preparation snapshots source data and salary structures, and does not silently change approved calculations.
-5. Every run has draft, review, approval, locked, payment, and failed/void states and a complete action audit.
-6. Net pay is gross pay less employee deductions; employer contributions are reported separately.
-7. Payslips include earnings, deductions, employer costs where policy allows, payment details, and period totals.
-8. Unauthorized users cannot view or modify employee data outside their organization or role scope.
-9. Money calculations are deterministic and do not use binary floating-point values.
-10. Core calculations and workflow actions have unit and integration test coverage.
-
-## 1.6 Deliberate exclusions
-
-- Live payment initiation or guaranteed bank settlement in the MVP.
-- Automated statutory filing in every country.
-- Complete benefits, expenses, bonuses, variable comp, or equity administration.
-- Full local tax counsel and current legal advice. Rules are configurable and require jurisdictional approval.
-- Payroll accounting journal integration as a hard-coded MVP dependency.
-- Attendance source-system creation. The MVP consumes approved attendance summaries.
-
-## 1.7 Assumptions
-
-- One organization is a tenant boundary for normal user access.
-- A country-specific payroll policy can be selected for each organization/legal entity.
-- Attendance and leave systems expose approved monthly totals.
-- The MVP uses a relational database and Redis/background jobs.
-- A bank file is an export artifact that a finance user submits through a bank provider.
-- Employees and bank details are sensitive personal data and require masking in lists and exports.
-
-## 1.8 Non-functional targets
-
-- API response for list/detail reads: p95 under 500 ms for normal HR queries.
-- Payroll preparation: process 10,000 employees as a resumable background job.
-- Supports concurrent reads during preparation, with no partial public run state.
-- Database transactions protect run creation and individual item updates.
-- Audit retention follows organizational policy; operational baseline is at least seven years.
-- RPO: 24 hours; RTO: 4 hours for an MVP production deployment.
-- Encryption in transit and at rest, secretless application configuration, and least-privilege database access.
+- Organization is the tenant boundary for non-Super-Admin accounts.
+- Payroll uses configured effective-dated country policies and approved
+  attendance data; policy correctness must be confirmed by local payroll
+  specialists before production use.
+- SQLite is used for local development and tests; production configuration
+  expects PostgreSQL and Redis-backed background processing.
+- The 10,000-record seed demonstrates dataset scale, not a measured latency or
+  throughput guarantee. Performance targets require a production-like
+  deployment and repeatable load tests.
