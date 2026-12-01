@@ -52,7 +52,7 @@ end
 gem "sqlite3", "~> 2.10", groups: [ :development, :test ]
 
 gem "rack-cors", "~> 3.0"
-gem "pagy", "~> 43.0"
+gem "pagy", "~> 43.8"
 
 gem "bcrypt", "~> 3.1"
 
